@@ -1,0 +1,22 @@
+# Локальна база для розробки й тестів: npm run db:up
+# Порт 5434, щоб не конфліктувати з PostgreSQL на 5432 і з базою PrompterMind на 5433.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: karpaty
+      POSTGRES_PASSWORD: karpaty
+      POSTGRES_DB: karpaty
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U karpaty"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

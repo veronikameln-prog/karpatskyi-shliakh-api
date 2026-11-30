@@ -1,0 +1,206 @@
+// Схема бази «Карпатський шлях» API.
+// Каталог (регіони, маршрути) переїхав сюди з data/data.json сайту; початкові дані — prisma/data/data.json (seed).
+// Значення enum у базі зберігаються малими літерами (@map) — так само, як їх використовує фронтенд.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Difficulty {
+  EASY   @map("easy")
+  MEDIUM @map("medium")
+  HARD   @map("hard")
+}
+
+/// Житло в конструкторі походу
+enum Stay {
+  TENT  @map("tent")
+  HUT   @map("hut")
+  HOTEL @map("hotel")
+}
+
+enum Role {
+  USER  @map("user")
+  ADMIN @map("admin")
+}
+
+/// Відгук з'являється на сайті лише після модерації
+enum ReviewStatus {
+  PENDING   @map("pending")
+  PUBLISHED @map("published")
+  REJECTED  @map("rejected")
+}
+
+/// Стан заявки (на похід або з форми «Напиши нам») в адмінці
+enum RequestStatus {
+  NEW         @map("new")
+  IN_PROGRESS @map("in_progress")
+  DONE        @map("done")
+  CANCELLED   @map("cancelled")
+}
+
+/// Гірський масив: Чорногора, Горгани, Свидовець, Боржава, Бескиди
+model Region {
+  /// Slug з адреси сайту, напр. "chornohora"
+  id              String   @id @db.VarChar(40)
+  name            String   @db.VarChar(60)
+  longName        String?  @db.VarChar(100)
+  tagline         String   @db.VarChar(160)
+  short           String   @db.VarChar(160)
+  peak            String   @db.VarChar(60)
+  peakShort       String   @db.VarChar(60)
+  /// Підпис складності для людей, напр. "середня–складна"
+  difficultyLabel String   @db.VarChar(40)
+  season          String   @db.VarChar(40)
+  start           String   @db.VarChar(100)
+  image           String   @db.VarChar(200)
+  /// Найкращий сезон: місяці 1–12
+  monthFrom       Int      @db.SmallInt
+  monthTo         Int      @db.SmallInt
+  access          String[]
+  centerLat       Float
+  centerLng       Float
+  /// Контур масиву на карті: [[lat, lng], …]
+  outline         Json
+  /// Порядок показу на сайті
+  sortOrder       Int      @default(0) @db.SmallInt
+  routes          Route[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Route {
+  /// Slug з адреси сайту, напр. "hoverla" (route.html?id=hoverla)
+  id          String       @id @db.VarChar(60)
+  name        String       @db.VarChar(100)
+  regionId    String       @db.VarChar(40)
+  region      Region       @relation(fields: [regionId], references: [id])
+  difficulty  Difficulty
+  days        Int          @db.SmallInt
+  distanceKm  Float
+  gainM       Int
+  peakM       Int
+  start       String       @db.VarChar(100)
+  /// Для сортування «за популярністю»
+  popularity  Int          @default(0)
+  description String       @db.Text
+  highlights  String[]
+  image       String       @db.VarChar(200)
+  subtitle    String?      @db.VarChar(160)
+  hero        String?      @db.VarChar(200)
+  access      String[]
+  tips        String[]
+  /// Фото «Що побачиш»: [{ src, caption }]
+  gallery     Json?
+  startLat    Float
+  startLng    Float
+  peakLat     Float
+  peakLng     Float
+  peakName    String?      @db.VarChar(60)
+  reviews     Review[]
+  savedTrips  SavedTrip[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([regionId])
+  @@index([difficulty, days])
+}
+
+/// Користувач сайту (етап 4: реєстрація й вхід)
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique @db.VarChar(254)
+  name         String        @db.VarChar(50)
+  passwordHash String        @db.VarChar(255)
+  role         Role          @default(USER)
+  reviews      Review[]
+  savedTrips   SavedTrip[]
+  tripRequests TripRequest[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Review {
+  id          Int          @id @default(autoincrement())
+  routeId     String       @db.VarChar(60)
+  route       Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  /// Автор-користувач; у відгуків, перенесених із сайту, автора-акаунта немає
+  userId      Int?
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  authorName  String       @db.VarChar(50)
+  rating      Int          @db.SmallInt
+  text        String       @db.VarChar(1000)
+  status      ReviewStatus @default(PENDING)
+  publishedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([routeId, status])
+}
+
+/// Похід, збережений користувачем із конструктора («Мої походи»)
+model SavedTrip {
+  id         Int        @id @default(autoincrement())
+  userId     Int
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String?    @db.VarChar(80)
+  /// null — «будь-який регіон»
+  regionId   String?    @db.VarChar(40)
+  /// Маршрут, з якого користувач прийшов у конструктор (необов'язково)
+  routeId    String?    @db.VarChar(60)
+  route      Route?     @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  days       Int        @db.SmallInt
+  people     Int        @db.SmallInt
+  difficulty Difficulty
+  stay       Stay
+  guide      Boolean    @default(false)
+  rent       Boolean    @default(false)
+  transfer   Boolean    @default(false)
+  /// Сума, перерахована на сервері, грн
+  total      Int
+  createdAt  DateTime   @default(now())
+
+  @@index([userId])
+}
+
+/// Заявка на похід із конструктора
+model TripRequest {
+  id         Int           @id @default(autoincrement())
+  status     RequestStatus @default(NEW)
+  userId     Int?
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name       String        @db.VarChar(50)
+  email      String        @db.VarChar(254)
+  phone      String?       @db.VarChar(13)
+  comment    String?       @db.VarChar(1000)
+  regionId   String?       @db.VarChar(40)
+  days       Int           @db.SmallInt
+  people     Int           @db.SmallInt
+  difficulty Difficulty
+  stay       Stay
+  guide      Boolean       @default(false)
+  rent       Boolean       @default(false)
+  transfer   Boolean       @default(false)
+  /// Сума, перерахована на сервері, грн
+  total      Int
+  createdAt  DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+/// Повідомлення з форми «Напиши нам» (сторінка «Про нас»)
+model ContactMessage {
+  id        Int           @id @default(autoincrement())
+  status    RequestStatus @default(NEW)
+  name      String        @db.VarChar(50)
+  email     String        @db.VarChar(254)
+  phone     String?       @db.VarChar(13)
+  message   String        @db.VarChar(1000)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}

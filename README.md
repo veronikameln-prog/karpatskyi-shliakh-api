@@ -1,0 +1,54 @@
+# Карпатський шлях — API
+
+REST API для туристичної платформи [«Карпатський шлях»](https://karpatskyi-shliakh.netlify.app): маршрути й регіони Карпат, відгуки, збережені походи й заявки.
+
+> Статус: етап 1 — каркас сервера, схема бази й перенесення даних із `data.json` сайту. Ендпоінти каталогу, конструктора й акаунтів — далі.
+
+## Стек
+
+Node.js 22+ · TypeScript · Express 5 · PostgreSQL 17 · Prisma 6 · Zod · Helmet · Pino · тести `node:test` + Supertest · Docker Compose для локальної бази.
+
+## Модель даних
+
+| Таблиця | Що зберігає |
+|---|---|
+| `Region` | 5 гірських масивів: назва, сезон, старт, центр і контур на карті |
+| `Route` | 12 маршрутів: складність, дні, відстань, набір висоти, опис, поради, фото, координати |
+| `Review` | відгуки з модерацією (`pending` → `published` / `rejected`) |
+| `User` | акаунти користувачів, ролі `user` / `admin` |
+| `SavedTrip` | походи, збережені з конструктора («Мої походи») |
+| `TripRequest` | заявки на похід із розрахованою на сервері сумою |
+| `ContactMessage` | повідомлення з форми «Напиши нам» |
+
+Схема — у [`prisma/schema.prisma`](prisma/schema.prisma), початкові дані — у [`prisma/data/data.json`](prisma/data/data.json).
+
+## Запуск локально
+
+Потрібні Node.js 22+ і Docker Desktop (запущений).
+
+```bash
+npm install
+cp .env.example .env
+npm run db:up        # PostgreSQL у Docker на порту 5434
+npm run db:migrate   # таблиці
+npm run db:seed      # 5 регіонів, 12 маршрутів, 6 відгуків
+npm run dev          # http://localhost:3001/api/health
+```
+
+## Команди
+
+| Команда | Що робить |
+|---|---|
+| `npm run dev` | сервер із перезапуском при змінах |
+| `npm test` | автотести (окрема база `karpaty_test`) |
+| `npm run typecheck` | перевірка типів |
+| `npm run build` / `npm start` | збірка в `dist/` і запуск |
+| `npm run db:studio` | перегляд бази в браузері (Prisma Studio) |
+
+## API
+
+| Метод | Адреса | Опис |
+|---|---|---|
+| GET | `/api/health` | стан сервера й бази |
+
+Помилки мають єдиний формат: `{ "error": { "code": "…", "message": "…", "fields": { … } } }`.
