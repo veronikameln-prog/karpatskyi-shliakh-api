@@ -6,6 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { Difficulty, PrismaClient, ReviewStatus } from '@prisma/client';
+import { routeDerivedFields } from '../domain/catalog.js';
 
 type LatLng = [number, number];
 
@@ -46,7 +47,7 @@ interface RouteJson {
   access?: string[];
   tips?: string[];
   gallery?: { src: string; caption: string }[];
-  coords: { start: LatLng; peak: LatLng; peakName?: string };
+  coords: { start: LatLng; peak: LatLng; peakName?: string; end?: LatLng; endName?: string };
 }
 
 interface ReviewJson {
@@ -103,7 +104,9 @@ export async function seed(client: PrismaClient, data?: SeedData) {
     await client.region.upsert({ where: { id: region.id }, update: {}, create: region });
   }
 
+  const regionNames = new Map(regions.map((r) => [r.id, r.name]));
   for (const r of routes) {
+    const derived = routeDerivedFields(r, regionNames.get(r.region) ?? '');
     const route = {
       id: r.id,
       name: r.name,
@@ -127,9 +130,14 @@ export async function seed(client: PrismaClient, data?: SeedData) {
       startLng: r.coords.start[1],
       peakLat: r.coords.peak[0],
       peakLng: r.coords.peak[1],
-      peakName: r.coords.peakName ?? null
+      peakName: r.coords.peakName ?? null,
+      endLat: r.coords.end?.[0] ?? null,
+      endLng: r.coords.end?.[1] ?? null,
+      endName: r.coords.endName ?? null,
+      ...derived
     };
-    await client.route.upsert({ where: { id: route.id }, update: {}, create: route });
+    // Похідні поля оновлюються завжди (вони рахуються з коду, а не редагуються вручну), решта — лише створюється
+    await client.route.upsert({ where: { id: route.id }, update: derived, create: route });
   }
 
   // У відгуків немає природного ключа, тож переносимо їх лише в порожню таблицю

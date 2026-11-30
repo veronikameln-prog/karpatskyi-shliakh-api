@@ -28,6 +28,11 @@ describe('seed із data.json', () => {
     assert.ok(Array.isArray(hoverla.gallery) && hoverla.gallery.length === 4);
   });
 
+  it('траверс зберігає кінцеву точку', async () => {
+    const traverse = await prisma.route.findUniqueOrThrow({ where: { id: 'chornohora-traverse' } });
+    assert.deepEqual([traverse.endLat, traverse.endLng, traverse.endName], [48.0469, 24.6278, 'Піп Іван']);
+  });
+
   it('регіони зберігають порядок і сезон', async () => {
     const regions = await prisma.region.findMany({ orderBy: { sortOrder: 'asc' } });
     assert.equal(regions[0]?.id, 'chornohora');

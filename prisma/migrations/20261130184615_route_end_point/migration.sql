@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Route" ADD COLUMN     "endLat" DOUBLE PRECISION,
+ADD COLUMN     "endLng" DOUBLE PRECISION,
+ADD COLUMN     "endName" VARCHAR(60);

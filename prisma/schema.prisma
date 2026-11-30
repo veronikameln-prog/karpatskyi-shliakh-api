@@ -102,6 +102,16 @@ model Route {
   peakLat     Float
   peakLng     Float
   peakName    String?      @db.VarChar(60)
+  /// Кінцева точка — для траверсів, що закінчуються не там, де почалися
+  endLat      Float?
+  endLng      Float?
+  endName     String?      @db.VarChar(60)
+  /// Похідні поля для пошуку й фільтра бюджету в каталозі. Рахуються в коді (src/domain/catalog.ts)
+  /// під час запису маршруту, щоб фільтрувати в базі, а не перебирати всі маршрути в пам'яті.
+  /// Текст для пошуку: назва, регіон і старт малими літерами, без апострофів («хомяк» знайде «Хом'як»)
+  searchText        String @default("") @db.VarChar(400)
+  /// Орієнтовна вартість з особи, грн: група з 2 людей, колиба, трансфер (як у конструкторі)
+  estimatePerPerson Int    @default(0)
   reviews     Review[]
   savedTrips  SavedTrip[]
   createdAt   DateTime     @default(now())
@@ -109,6 +119,7 @@ model Route {
 
   @@index([regionId])
   @@index([difficulty, days])
+  @@index([estimatePerPerson])
 }
 
 /// Користувач сайту (етап 4: реєстрація й вхід)
