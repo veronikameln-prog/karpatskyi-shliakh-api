@@ -3,19 +3,25 @@
 import { ReviewStatus, type PrismaClient } from '@prisma/client';
 import { notFound } from '../http-error.js';
 import type { ReviewBody, RouteReviewsQuery } from '../schemas/reviews.js';
+import { reviewMessage } from '../notify/messages.js';
 import { toReviewJson } from './serializers.js';
+
+/** Куди надіслати сповіщення (Telegram); у тестах і без налаштувань — нікуди */
+export type Notify = (html: string) => void;
 
 const published = { status: ReviewStatus.PUBLISHED };
 const newestFirst = [{ publishedAt: 'desc' as const }, { id: 'desc' as const }];
 
 export const REVIEW_ACCEPTED = "Дякуємо! Відгук з'явиться на сайті після перевірки модератором.";
 
-async function assertRoute(prisma: PrismaClient, routeId: string) {
-  if (!(await prisma.route.count({ where: { id: routeId } }))) throw notFound('Такого маршруту немає.');
+async function findRoute(prisma: PrismaClient, routeId: string) {
+  const route = await prisma.route.findUnique({ where: { id: routeId }, select: { id: true, name: true } });
+  if (!route) throw notFound('Такого маршруту немає.');
+  return route;
 }
 
 export async function listRouteReviews(prisma: PrismaClient, routeId: string, { page, limit }: RouteReviewsQuery) {
-  await assertRoute(prisma, routeId);
+  await findRoute(prisma, routeId);
   const where = { routeId, ...published };
   const [total, reviews, stats] = await prisma.$transaction([
     prisma.review.count({ where }),
@@ -41,12 +47,13 @@ export async function featuredReviews(prisma: PrismaClient, limit: number) {
 }
 
 /** Новий відгук іде на премодерацію: на сайті з'явиться лише після схвалення */
-export async function createReview(prisma: PrismaClient, routeId: string, body: ReviewBody) {
-  await assertRoute(prisma, routeId);
+export async function createReview(prisma: PrismaClient, routeId: string, body: ReviewBody, notify: Notify = () => {}) {
+  const route = await findRoute(prisma, routeId);
   // Бот заповнив пастку — відповідаємо як зазвичай, але нічого не зберігаємо
   if (body.website) return { id: null, status: 'pending' as const, message: REVIEW_ACCEPTED };
   const review = await prisma.review.create({
     data: { routeId, authorName: body.name, rating: body.rating, text: body.text, status: ReviewStatus.PENDING }
   });
+  notify(reviewMessage(review, route.name));
   return { id: review.id, status: 'pending' as const, message: REVIEW_ACCEPTED };
 }

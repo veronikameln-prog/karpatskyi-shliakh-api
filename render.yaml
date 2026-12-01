@@ -26,3 +26,13 @@ services:
       # Рядок підключення Neon (з ?sslmode=require)
       - key: DATABASE_URL
         sync: false
+      # Сповіщення в Telegram про нові відгуки, заявки й повідомлення (обидва або жодного)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      # Адмінка: пароль вписуєш сама (щонайменше 12 символів), секрет для підпису токенів Render генерує сам
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_TOKEN_SECRET
+        generateValue: true

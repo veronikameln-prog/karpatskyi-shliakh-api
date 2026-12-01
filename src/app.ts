@@ -8,6 +8,10 @@ import { pinoHttp } from 'pino-http';
 import { rateLimit } from 'express-rate-limit';
 import type { PrismaClient } from '@prisma/client';
 import { apiRouter } from './routes.js';
+import { adminRouter } from './admin-routes.js';
+import { createAdminAuth } from './auth/admin-auth.js';
+import { HttpError } from './http-error.js';
+import { silentNotifier, type Notifier } from './notify/notifier.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export interface AppOptions {
@@ -19,11 +23,32 @@ export interface AppOptions {
   writeLimit?: number;
   /** Скільки розрахунків конструктора дозволено з однієї IP за хвилину */
   quoteLimit?: number;
+  /** Куди надсилати сповіщення; за замовчуванням нікуди */
+  notifier?: Notifier;
+  /** Адмінка: пароль і секрет підпису токенів. Без них /api/admin вимкнено. */
+  admin?: { password: string; secret: string };
+  /** Скільки невдалих спроб входу дозволено з однієї IP за 15 хвилин */
+  loginLimit?: number;
+  /** Демо-вхід в адмінку без пароля (лише перегляд, контакти знеособлено) */
+  adminDemo?: boolean;
+  now?: () => Date;
 }
 
 const tooMany = (message: string) => ({ error: { code: 'TOO_MANY_REQUESTS', message } });
 
-export function createApp({ prisma, corsOrigins, trustProxy = 0, logging = true, writeLimit = 10, quoteLimit = 120 }: AppOptions) {
+export function createApp({
+  prisma,
+  corsOrigins,
+  trustProxy = 0,
+  logging = true,
+  writeLimit = 10,
+  quoteLimit = 120,
+  notifier = silentNotifier,
+  admin,
+  loginLimit = 5,
+  adminDemo = true,
+  now = () => new Date()
+}: AppOptions) {
   const app = express();
 
   app.set('trust proxy', trustProxy);
@@ -31,7 +56,7 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, logging = true,
 
   if (logging) app.use(pinoHttp({ redact: ['req.headers.cookie', 'req.headers.authorization'] }));
   app.use(helmet());
-  app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key'] }));
+  app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'Authorization'] }));
   app.use(express.json({ limit: '20kb' }));
 
   const writeLimiter = rateLimit({
@@ -50,7 +75,25 @@ export function createApp({ prisma, corsOrigins, trustProxy = 0, logging = true,
     message: tooMany('Забагато розрахунків. Зачекай хвилину.')
   });
 
-  app.use('/api', apiRouter({ prisma, quoteLimiter, writeLimiter }));
+  if (admin) {
+    const loginLimiter = rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: loginLimit,
+      skipSuccessfulRequests: true, // рахуємо лише невдалі спроби — проти підбору пароля
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.')
+    });
+    // Демо-вхід завжди успішний, тож рахуємо всі запити: не більше 30 демо-токенів з однієї IP за 15 хвилин
+    const demoLimiter = adminDemo
+      ? rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато спроб. Спробуй за кілька хвилин.') })
+      : undefined;
+    app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter, demoLimiter }));
+  } else {
+    app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
+  }
+
+  app.use('/api', apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

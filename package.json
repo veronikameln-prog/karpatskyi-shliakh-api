@@ -16,7 +16,9 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "start:prod": "prisma migrate deploy && node dist/db/seed.js && node dist/server.js"
+    "start:prod": "prisma migrate deploy && node dist/db/seed.js && node dist/server.js",
+    "telegram:chat-id": "tsx --env-file=.env scripts/telegram-chat-id.ts",
+    "telegram:test": "tsx --env-file=.env scripts/telegram-test.ts"
   },
   "author": "Veronika Melnychuk",
   "license": "MIT",

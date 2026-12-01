@@ -2,6 +2,7 @@
 
 import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
+import { notifyInBackground, type Notifier } from './notify/notifier.js';
 import { ReviewsQuery, RoutesQuery, SlugParam } from './schemas/catalog.js';
 import { ContactBody, TripParams, TripRequestBody } from './schemas/trip.js';
 import { getCatalog, getRegion, getRoute, listRegions, listReviews, listRoutes } from './services/catalog.js';
@@ -16,6 +17,8 @@ export interface ApiDeps {
   quoteLimiter: RequestHandler;
   /** Ліміт на заявки й повідомлення (рідкі; захист від спаму) */
   writeLimiter: RequestHandler;
+  /** Сповіщення про нові відгуки, заявки й повідомлення */
+  notifier: Notifier;
 }
 
 /** Каталог змінюється рідко: браузер і CDN можуть тримати відповідь хвилину, а ще 5 хвилин — віддавати стару, поки оновлюють */
@@ -24,8 +27,11 @@ const cacheCatalog: RequestHandler = (_req, res, next) => {
   next();
 };
 
-export function apiRouter({ prisma, quoteLimiter, writeLimiter }: ApiDeps): Router {
+export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }: ApiDeps): Router {
   const router = Router();
+  // Надсилаємо у фоні: збій Telegram не ламає збереження, лише пишеться в лог
+  const notifyFor = (req: { log?: { error: (obj: object, msg: string) => void } }) => (html: string) =>
+    notifyInBackground(notifier, html, req.log ?? console);
 
   // Хостинг і моніторинг перевіряють, чи сервер живий і чи доступна база
   router.get('/health', async (_req, res) => {
@@ -68,7 +74,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter }: ApiDeps): Rout
 
   // Новий відгук — на премодерацію (202: прийнято, але ще не опубліковано)
   router.post('/routes/:id/reviews', writeLimiter, async (req, res) => {
-    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body)));
+    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body), notifyFor(req)));
   });
 
   // Найкращі відгуки для головної сторінки
@@ -83,7 +89,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter }: ApiDeps): Rout
 
   // Заявка на похід із конструктора
   router.post('/trips/requests', writeLimiter, async (req, res) => {
-    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body)));
+    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body), notifyFor(req)));
   });
 
   // Зберегти план із конструктора й отримати коротке посилання
@@ -98,7 +104,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter }: ApiDeps): Rout
 
   // Форма «Напиши нам» на сторінці «Про нас»
   router.post('/contact', writeLimiter, async (req, res) => {
-    res.status(201).json(await createContactMessage(prisma, ContactBody.parse(req.body)));
+    res.status(201).json(await createContactMessage(prisma, ContactBody.parse(req.body), notifyFor(req)));
   });
 
   return router;

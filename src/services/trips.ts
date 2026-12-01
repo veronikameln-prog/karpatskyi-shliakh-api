@@ -4,6 +4,8 @@ import { Difficulty, Stay, type PrismaClient } from '@prisma/client';
 import { calculateTrip, matchRoutes, type TripValues } from '../domain/planner.js';
 import { HttpError } from '../http-error.js';
 import type { ContactBody, TripParams, TripRequestBody } from '../schemas/trip.js';
+import { contactMessage, tripRequestMessage } from '../notify/messages.js';
+import type { Notify } from './reviews.js';
 import { toRouteJson } from './serializers.js';
 
 const DIFFICULTY = { easy: Difficulty.EASY, medium: Difficulty.MEDIUM, hard: Difficulty.HARD } as const;
@@ -35,7 +37,7 @@ export async function quoteTrip(prisma: PrismaClient, params: TripParams) {
   };
 }
 
-export async function createTripRequest(prisma: PrismaClient, body: TripRequestBody, userId?: number) {
+export async function createTripRequest(prisma: PrismaClient, body: TripRequestBody, notify: Notify = () => {}, userId?: number) {
   await assertRegion(prisma, body.region);
   // Суму рахує сервер: що б не прислав браузер, у заявку потрапляє чесний розрахунок
   const { total, perPerson } = calculateTrip(body);
@@ -61,15 +63,18 @@ export async function createTripRequest(prisma: PrismaClient, body: TripRequestB
       total
     }
   });
+  const region = request.regionId ? await prisma.region.findUnique({ where: { id: request.regionId }, select: { name: true } }) : null;
+  notify(tripRequestMessage(request, region?.name ?? null));
   return { id: request.id, total, perPerson };
 }
 
 const CONTACT_RECEIVED = 'Повідомлення отримано. Відповімо протягом доби.';
 
-export async function createContactMessage(prisma: PrismaClient, body: ContactBody) {
+export async function createContactMessage(prisma: PrismaClient, body: ContactBody, notify: Notify = () => {}) {
   if (body.website) return { id: null, message: CONTACT_RECEIVED };
   const message = await prisma.contactMessage.create({
     data: { name: body.name, email: body.email, phone: body.phone, message: body.message }
   });
+  notify(contactMessage(message));
   return { id: message.id, message: CONTACT_RECEIVED };
 }

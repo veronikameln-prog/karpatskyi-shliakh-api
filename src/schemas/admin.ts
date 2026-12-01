@@ -1,0 +1,39 @@
+/* Адмінка: вхід, фільтри списків, зміна статусів. */
+
+import { z } from 'zod';
+
+export const LoginInput = z.object({
+  password: z.string({ error: 'Введи пароль.' }).min(1, 'Введи пароль.').max(200)
+});
+
+export const REVIEW_STATUSES = ['pending', 'published', 'rejected'] as const;
+export type ReviewStatusKey = (typeof REVIEW_STATUSES)[number];
+
+export const REQUEST_STATUSES = ['new', 'in_progress', 'done', 'cancelled'] as const;
+export type RequestStatusKey = (typeof REQUEST_STATUSES)[number];
+
+const page = z.coerce.number().int().min(1).default(1);
+const pageSize = z.coerce.number().int().min(1).max(100).default(20);
+
+export const ReviewsAdminQuery = z.object({
+  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' }).optional(),
+  page,
+  pageSize
+});
+
+export const RequestsAdminQuery = z.object({
+  status: z.enum(REQUEST_STATUSES, { error: 'Статус: new, in_progress, done або cancelled.' }).optional(),
+  page,
+  pageSize
+});
+
+export const ReviewStatusUpdate = z.object({
+  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' })
+});
+
+export const RequestStatusUpdate = z.object({
+  status: z.enum(REQUEST_STATUSES, { error: 'Статус: new, in_progress, done або cancelled.' })
+});
+
+/** id у шляху: /reviews/42 */
+export const IdParam = z.coerce.number({ error: 'Невірний id.' }).int('Невірний id.').positive('Невірний id.');

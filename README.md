@@ -2,7 +2,7 @@
 
 REST API для туристичної платформи [«Карпатський шлях»](https://karpatskyi-shliakh.netlify.app): маршрути й регіони Карпат, відгуки, збережені походи й заявки.
 
-> Статус: етап 3 — каталог, відгуки з премодерацією, конструктор походу, заявки, форма зв'язку й плани за посиланням. Акаунти й адмінка — далі.
+> Статус: етап 4 — каталог, відгуки з премодерацією, конструктор походу, заявки, форма зв'язку, плани за посиланням, адмінка й сповіщення в Telegram. Акаунти користувачів — далі.
 
 ## Стек
 
@@ -46,6 +46,8 @@ npm run dev          # http://localhost:3001/api/health
 | `npm run build` / `npm start` | збірка в `dist/` і запуск |
 | `npm run start:prod` | для хостингу: міграції, початкові дані, запуск |
 | `npm run db:studio` | перегляд бази в браузері (Prisma Studio) |
+| `npm run telegram:chat-id` | підказує `TELEGRAM_CHAT_ID`: чати, що писали боту |
+| `npm run telegram:test` | пробне сповіщення в Telegram |
 
 ## API
 
@@ -66,6 +68,23 @@ npm run dev          # http://localhost:3001/api/health
 | POST | `/api/plans` | зберегти план → `{ id, share }` |
 | GET | `/api/plans/:id` | відкрити збережений план |
 | POST | `/api/contact` | повідомлення з форми «Напиши нам» |
+
+### Адмінка (`/api/admin`)
+
+| Метод | Адреса | Опис |
+|---|---|---|
+| POST | `/api/admin/login` | пароль → токен на 8 годин (`Authorization: Bearer …`) |
+| POST | `/api/admin/demo-login` | демо-токен на годину: лише перегляд, контакти знеособлено |
+| GET | `/api/admin/summary` | скільки відгуків чекає перевірки, нових заявок і повідомлень |
+| GET / PATCH / DELETE | `/api/admin/reviews`, `/api/admin/reviews/:id` | модерація: `pending` → `published` / `rejected` |
+| GET / PATCH | `/api/admin/requests`, `/api/admin/requests/:id` | заявки на похід: `new`, `in_progress`, `done`, `cancelled` |
+| GET / PATCH | `/api/admin/messages`, `/api/admin/messages/:id` | повідомлення з форми, ті самі статуси |
+
+Токен — підписаний HMAC-SHA256 рядок (без бази сесій); пароль порівнюється за сталий час; невдалі входи обмежено
+5 спробами за 15 хвилин. Без `ADMIN_PASSWORD` адмінка вимкнена (`503`). Сторінка адмінки — `admin.html` на сайті.
+
+Про кожен новий відгук, заявку чи повідомлення сервер у фоні пише в Telegram (якщо задано `TELEGRAM_BOT_TOKEN` і `TELEGRAM_CHAT_ID`);
+збій Telegram не заважає зберегти заявку.
 
 Форми захищені пасткою для ботів (поле `website`) і лімітом запитів з однієї IP (`429 TOO_MANY_REQUESTS`).
 
@@ -91,8 +110,9 @@ npm run dev          # http://localhost:3001/api/health
 
 1. **Neon** — створити проєкт (регіон Frankfurt) і скопіювати рядок підключення з `?sslmode=require`.
 2. **Render** → New → Blueprint → цей репозиторій. Render прочитає [`render.yaml`](render.yaml) і попросить `DATABASE_URL` — вставити рядок із Neon.
-3. Під час старту сервер сам застосує міграції й додасть початкові дані (`npm run start:prod`).
-4. Перевірка: `https://<адреса-сервісу>.onrender.com/api/health` → `{"status":"ok","db":"ok"}`.
+3. За бажанням — `ADMIN_PASSWORD` (щонайменше 12 символів) і `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` в Environment сервісу. `ADMIN_TOKEN_SECRET` Render генерує сам.
+4. Під час старту сервер сам застосує міграції й додасть початкові дані (`npm run start:prod`).
+5. Перевірка: `https://<адреса-сервісу>.onrender.com/api/health` → `{"status":"ok","db":"ok"}`.
 
 Безкоштовний план Render «засинає» без запитів: перший запит після паузи може йти до хвилини.
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) на кожен push проганяє типи, тести на PostgreSQL і збірку.

@@ -1,0 +1,153 @@
+/* Дані для адмінки: модерація відгуків, заявки на похід і повідомлення з форми.
+   Назовні статуси — у нижньому регістрі (pending, in_progress), як їх приймає API. */
+
+import { Prisma, type ContactMessage, type PrismaClient, type RequestStatus, type Review, type ReviewStatus, type TripRequest } from '@prisma/client';
+import { notFound } from '../http-error.js';
+import { REQUEST_STATUSES, REVIEW_STATUSES, type RequestStatusKey, type ReviewStatusKey } from '../schemas/admin.js';
+
+const lower = (value: string) => value.toLowerCase();
+const reviewToDb = (status: ReviewStatusKey) => status.toUpperCase() as ReviewStatus;
+const requestToDb = (status: RequestStatusKey) => status.toUpperCase() as RequestStatus;
+
+interface PageQuery<S> {
+  status?: S;
+  page: number;
+  pageSize: number;
+}
+
+const newestFirst = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+const pageMeta = (page: number, pageSize: number, total: number) => ({ page, pageSize, total, totalPages: Math.ceil(total / pageSize) });
+
+/** Лічильники за статусами для вкладок: { pending: 3, published: 10, rejected: 1 } */
+function countsFrom<K extends string>(keys: readonly K[], grouped: { status: string; _count: { _all: number } }[]) {
+  const counts = Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
+  for (const row of grouped) counts[lower(row.status) as K] = row._count._all;
+  return counts;
+}
+
+/** Видалений або неіснуючий запис → 404 замість 500 */
+async function orNotFound<T>(promise: Promise<T>, message: string): Promise<T> {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw notFound(message);
+    throw error;
+  }
+}
+
+// ---------- Відгуки ----------
+
+export const reviewDto = (review: Review & { route: { name: string } }) => ({
+  id: review.id,
+  route: review.routeId,
+  routeName: review.route.name,
+  name: review.authorName,
+  rating: review.rating,
+  text: review.text,
+  status: lower(review.status),
+  createdAt: review.createdAt.toISOString(),
+  publishedAt: review.publishedAt?.toISOString() ?? null
+});
+export type ReviewDto = ReturnType<typeof reviewDto>;
+
+export async function listReviewsAdmin(prisma: PrismaClient, { status, page, pageSize }: PageQuery<ReviewStatusKey>) {
+  const where = status ? { status: reviewToDb(status) } : {};
+  const [items, total, grouped] = await prisma.$transaction([
+    prisma.review.findMany({ where, include: { route: { select: { name: true } } }, orderBy: newestFirst, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.review.count({ where }),
+    prisma.review.groupBy({ by: ['status'], orderBy: { status: 'asc' }, _count: { _all: true } })
+  ]);
+  return { items: items.map(reviewDto), ...pageMeta(page, pageSize, total), counts: countsFrom(REVIEW_STATUSES, grouped as never) };
+}
+
+/** Схвалення ставить дату публікації (з неї рахується порядок на сайті); відхилення чи повернення — прибирає */
+export async function updateReviewStatus(prisma: PrismaClient, id: number, status: ReviewStatusKey) {
+  const review = await orNotFound(
+    prisma.review.update({
+      where: { id },
+      data: { status: reviewToDb(status), publishedAt: status === 'published' ? new Date() : null },
+      include: { route: { select: { name: true } } }
+    }),
+    'Такого відгуку немає.'
+  );
+  return reviewDto(review);
+}
+
+export async function deleteReview(prisma: PrismaClient, id: number) {
+  await orNotFound(prisma.review.delete({ where: { id } }), 'Такого відгуку немає.');
+}
+
+// ---------- Заявки на похід ----------
+
+export const tripRequestDto = (request: TripRequest) => ({
+  id: request.id,
+  status: lower(request.status),
+  name: request.name,
+  email: request.email,
+  phone: request.phone,
+  comment: request.comment,
+  region: request.regionId,
+  days: request.days,
+  people: request.people,
+  difficulty: lower(request.difficulty),
+  stay: lower(request.stay),
+  extras: (['guide', 'rent', 'transfer'] as const).filter((key) => request[key]),
+  total: request.total,
+  createdAt: request.createdAt.toISOString()
+});
+export type TripRequestDto = ReturnType<typeof tripRequestDto>;
+
+export async function listTripRequests(prisma: PrismaClient, { status, page, pageSize }: PageQuery<RequestStatusKey>) {
+  const where = status ? { status: requestToDb(status) } : {};
+  const [items, total, grouped] = await prisma.$transaction([
+    prisma.tripRequest.findMany({ where, orderBy: newestFirst, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.tripRequest.count({ where }),
+    prisma.tripRequest.groupBy({ by: ['status'], orderBy: { status: 'asc' }, _count: { _all: true } })
+  ]);
+  return { items: items.map(tripRequestDto), ...pageMeta(page, pageSize, total), counts: countsFrom(REQUEST_STATUSES, grouped as never) };
+}
+
+export async function updateTripRequestStatus(prisma: PrismaClient, id: number, status: RequestStatusKey) {
+  const request = await orNotFound(prisma.tripRequest.update({ where: { id }, data: { status: requestToDb(status) } }), 'Такої заявки немає.');
+  return tripRequestDto(request);
+}
+
+// ---------- Повідомлення з форми ----------
+
+export const contactMessageDto = (message: ContactMessage) => ({
+  id: message.id,
+  status: lower(message.status),
+  name: message.name,
+  email: message.email,
+  phone: message.phone,
+  message: message.message,
+  createdAt: message.createdAt.toISOString()
+});
+export type ContactMessageDto = ReturnType<typeof contactMessageDto>;
+
+export async function listContactMessages(prisma: PrismaClient, { status, page, pageSize }: PageQuery<RequestStatusKey>) {
+  const where = status ? { status: requestToDb(status) } : {};
+  const [items, total, grouped] = await prisma.$transaction([
+    prisma.contactMessage.findMany({ where, orderBy: newestFirst, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.contactMessage.count({ where }),
+    prisma.contactMessage.groupBy({ by: ['status'], orderBy: { status: 'asc' }, _count: { _all: true } })
+  ]);
+  return { items: items.map(contactMessageDto), ...pageMeta(page, pageSize, total), counts: countsFrom(REQUEST_STATUSES, grouped as never) };
+}
+
+export async function updateContactMessageStatus(prisma: PrismaClient, id: number, status: RequestStatusKey) {
+  const message = await orNotFound(prisma.contactMessage.update({ where: { id }, data: { status: requestToDb(status) } }), 'Такого повідомлення немає.');
+  return contactMessageDto(message);
+}
+
+// ---------- Зведення ----------
+
+/** Скільки чекає уваги: для бейджів на вкладках адмінки */
+export async function adminSummary(prisma: PrismaClient) {
+  const [pendingReviews, newRequests, newMessages] = await prisma.$transaction([
+    prisma.review.count({ where: { status: 'PENDING' } }),
+    prisma.tripRequest.count({ where: { status: 'NEW' } }),
+    prisma.contactMessage.count({ where: { status: 'NEW' } })
+  ]);
+  return { pendingReviews, newRequests, newMessages };
+}
