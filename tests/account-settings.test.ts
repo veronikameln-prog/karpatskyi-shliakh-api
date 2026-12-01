@@ -53,7 +53,9 @@ describe('POST /api/me/password', () => {
     assert.equal((await request(app).get('/api/me/trips').set(bearer(olena.token))).status, 401);
 
     assert.equal((await request(app).post('/api/auth/login').send({ email: olena.email, password })).status, 401);
-    assert.equal((await request(app).post('/api/auth/login').send({ email: olena.email, password: 'hoverla2061' })).status, 200);
+    const relogin = await request(app).post('/api/auth/login').send({ email: olena.email, password: 'hoverla2061' });
+    assert.equal(relogin.status, 200);
+    assert.equal((await request(app).get('/api/me/trips').set(bearer(relogin.body.token))).status, 200, 'токен з нового входу працює');
   });
 
   it('неправильний поточний пароль — 400 біля поля, людина лишається в акаунті', async () => {
@@ -123,5 +125,63 @@ describe('GET /api/admin/users', () => {
     assert.equal(res.body.items[0].name, 'О•••');
     assert.match(res.body.items[0].email, /^u•••@e•••\.com$/);
     assert.equal((await request(app).get('/api/admin/users').set(bearer(olena.token))).status, 401);
+  });
+});
+
+describe('PATCH / DELETE /api/me/reviews/:id', () => {
+  const text = 'Чудовий маршрут, обов’язково повернуся ще раз.';
+  const newText = 'Змінила думку: стежка крута, але види варті кожного кроку.';
+  const write = async (token: string) =>
+    (await request(app).post('/api/routes/hoverla/reviews').set(bearer(token)).send({ name: 'Олена', rating: 5, text })).body.id as number;
+  const setStatus = (id: number, status: 'PUBLISHED' | 'REJECTED') =>
+    prisma.review.update({ where: { id }, data: { status, publishedAt: status === 'PUBLISHED' ? new Date() : null } });
+
+  it('відгук на перевірці: змінюються оцінка й текст, статус лишається pending', async () => {
+    const olena = await signUp();
+    const id = await write(olena.token);
+    const res = await request(app).patch(`/api/me/reviews/${id}`).set(bearer(olena.token)).send({ rating: 4, text: `  ${newText}  ` });
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.body.rating, res.body.text, res.body.status, res.body.routeName], [4, newText, 'pending', 'Говерла із Заросляка']);
+    const stored = await prisma.review.findUniqueOrThrow({ where: { id } });
+    assert.equal(stored.authorName, 'Олена', 'ім’я автора не змінюється');
+  });
+
+  it('відхилений після зміни знову на перевірці; опублікований змінити не можна (409)', async () => {
+    const olena = await signUp();
+    const rejected = await write(olena.token);
+    await setStatus(rejected, 'REJECTED');
+    const res = await request(app).patch(`/api/me/reviews/${rejected}`).set(bearer(olena.token)).send({ rating: 3, text: newText });
+    assert.equal(res.body.status, 'pending');
+
+    const published = await write(olena.token);
+    await setStatus(published, 'PUBLISHED');
+    const blocked = await request(app).patch(`/api/me/reviews/${published}`).set(bearer(olena.token)).send({ rating: 1, text: newText });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.error.code, 'REVIEW_PUBLISHED');
+    assert.equal((await prisma.review.findUniqueOrThrow({ where: { id: published } })).rating, 5);
+  });
+
+  it('погані поля — 400; чужий відгук — 404 і для зміни, і для видалення', async () => {
+    const olena = await signUp();
+    const taras = await signUp('Тарас Гуцул');
+    const id = await write(olena.token);
+    const bad = await request(app).patch(`/api/me/reviews/${id}`).set(bearer(olena.token)).send({ rating: 9, text: 'коротко' });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.body.error.fields.rating && bad.body.error.fields.text);
+
+    assert.equal((await request(app).patch(`/api/me/reviews/${id}`).set(bearer(taras.token)).send({ rating: 1, text: newText })).status, 404);
+    assert.equal((await request(app).delete(`/api/me/reviews/${id}`).set(bearer(taras.token))).status, 404);
+    assert.equal(await prisma.review.count({ where: { id } }), 1);
+  });
+
+  it('видаляє свій відгук у будь-якому статусі, зокрема опублікований', async () => {
+    const olena = await signUp();
+    const id = await write(olena.token);
+    await setStatus(id, 'PUBLISHED');
+    const res = await request(app).delete(`/api/me/reviews/${id}`).set(bearer(olena.token));
+    assert.equal(res.status, 204);
+    assert.equal(await prisma.review.count({ where: { id } }), 0);
+    assert.equal((await request(app).get('/api/me/reviews').set(bearer(olena.token))).body.items.length, 0);
+    assert.equal((await request(app).delete(`/api/me/reviews/${id}`)).status, 401);
   });
 });

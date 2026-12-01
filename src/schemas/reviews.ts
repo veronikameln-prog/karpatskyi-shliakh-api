@@ -29,6 +29,10 @@ export const ReviewBody = z.object({
 });
 export type ReviewBody = z.infer<typeof ReviewBody>;
 
+/** Зміна свого відгуку з акаунта: оцінка й текст (ім'я автора лишається тим, що було) */
+export const EditReviewBody = ReviewBody.pick({ rating: true, text: true });
+export type EditReviewBody = z.infer<typeof EditReviewBody>;
+
 const page = z.coerce.number({ message: 'Сторінка — число' }).int().min(1, 'Сторінки рахуються з 1').default(1);
 const limit = (fallback: number) =>
   z.coerce.number({ message: 'Ліміт — число' }).int().min(1, 'Ліміт — від 1 до 20').max(20, 'Ліміт — від 1 до 20').default(fallback);

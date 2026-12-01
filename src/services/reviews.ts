@@ -1,8 +1,8 @@
 /* Відгуки: список маршруту з пагінацією й рейтингом, найкращі для головної, нові — на премодерацію. */
 
-import { ReviewStatus, type PrismaClient } from '@prisma/client';
-import { notFound } from '../http-error.js';
-import type { ReviewBody, RouteReviewsQuery } from '../schemas/reviews.js';
+import { ReviewStatus, type PrismaClient, type Review } from '@prisma/client';
+import { conflict, notFound } from '../http-error.js';
+import type { EditReviewBody, ReviewBody, RouteReviewsQuery } from '../schemas/reviews.js';
 import { reviewMessage } from '../notify/messages.js';
 import { toReviewJson } from './serializers.js';
 
@@ -62,23 +62,58 @@ export async function createReview(prisma: PrismaClient, routeId: string, body: 
 
 const STATUS_OUT = { PENDING: 'pending', PUBLISHED: 'published', REJECTED: 'rejected' } as const;
 
+type ReviewWithRoute = Review & { route: { name: string } };
+const withRouteName = { route: { select: { name: true } } } as const;
+
+/** Відгук у «Моїх відгуках»: зі статусом модерації й назвою маршруту */
+const userReviewJson = (review: ReviewWithRoute) => ({
+  id: review.id,
+  route: review.routeId,
+  routeName: review.route.name,
+  rating: review.rating,
+  text: review.text,
+  status: STATUS_OUT[review.status],
+  createdAt: review.createdAt.toISOString(),
+  publishedAt: review.publishedAt?.toISOString() ?? null
+});
+
 /** «Мої відгуки» в акаунті: усі відгуки користувача з їхнім статусом модерації, найновіші першими */
 export async function listUserReviews(prisma: PrismaClient, userId: number) {
   const reviews = await prisma.review.findMany({
     where: { userId },
-    include: { route: { select: { name: true } } },
+    include: withRouteName,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
   });
-  return {
-    items: reviews.map((review) => ({
-      id: review.id,
-      route: review.routeId,
-      routeName: review.route.name,
-      rating: review.rating,
-      text: review.text,
-      status: STATUS_OUT[review.status],
-      createdAt: review.createdAt.toISOString(),
-      publishedAt: review.publishedAt?.toISOString() ?? null
-    }))
-  };
+  return { items: reviews.map(userReviewJson) };
+}
+
+/** Свій відгук; чужий поводиться так само, як неіснуючий */
+async function findOwnReview(prisma: PrismaClient, userId: number, id: number) {
+  const review = await prisma.review.findFirst({ where: { id, userId } });
+  if (!review) throw notFound('Відгук не знайдено.');
+  return review;
+}
+
+/**
+ * Змінити свій відгук. Опублікований уже перевірений модератором — його можна лише видалити.
+ * Відхилений після зміни знову йде на перевірку.
+ */
+export async function editUserReview(prisma: PrismaClient, userId: number, id: number, body: EditReviewBody, notify: Notify = () => {}) {
+  const review = await findOwnReview(prisma, userId, id);
+  if (review.status === ReviewStatus.PUBLISHED) {
+    throw conflict('REVIEW_PUBLISHED', 'Опублікований відгук змінити не можна — його можна лише видалити й написати новий.');
+  }
+  const updated = await prisma.review.update({
+    where: { id },
+    data: { rating: body.rating, text: body.text, status: ReviewStatus.PENDING },
+    include: withRouteName
+  });
+  if (review.status === ReviewStatus.REJECTED) notify(reviewMessage(updated, updated.route.name, 'Відхилений відгук змінено — знову на модерацію'));
+  return userReviewJson(updated);
+}
+
+/** Видалити свій відгук (у будь-якому статусі) */
+export async function deleteUserReview(prisma: PrismaClient, userId: number, id: number) {
+  await findOwnReview(prisma, userId, id);
+  await prisma.review.delete({ where: { id } });
 }

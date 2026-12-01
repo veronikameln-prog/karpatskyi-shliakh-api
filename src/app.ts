@@ -122,7 +122,7 @@ export function createApp({
     app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter }));
     // Зміна пароля й видалення акаунта теж перевіряють пароль — той самий ліміт невдалих спроб, що й вхід
     const passwordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб. Спробуй через 15 хвилин.') });
-    app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter, passwordLimiter }));
+    app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter, passwordLimiter, notifier }));
   } else {
     app.use(['/api/auth', '/api/me'], (_req, _res, next) => next(new HttpError(503, 'ACCOUNTS_DISABLED', 'Акаунти тимчасово недоступні.')));
   }

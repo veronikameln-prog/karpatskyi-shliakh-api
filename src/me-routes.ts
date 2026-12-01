@@ -8,7 +8,9 @@ import { ChangePasswordBody, DeleteAccountBody, ProfileBody } from './schemas/au
 import { changePassword, deleteAccount, updateProfile } from './services/auth.js';
 import { SaveTripBody } from './schemas/trip.js';
 import { deleteSavedTrip, listSavedTrips, saveTrip } from './services/saved-trips.js';
-import { listUserReviews } from './services/reviews.js';
+import { EditReviewBody } from './schemas/reviews.js';
+import { deleteUserReview, editUserReview, listUserReviews } from './services/reviews.js';
+import { notifyInBackground, silentNotifier, type Notifier } from './notify/notifier.js';
 
 export interface MeRouteDeps {
   prisma: PrismaClient;
@@ -17,9 +19,11 @@ export interface MeRouteDeps {
   saveLimiter: RequestHandler;
   /** Скільки невдалих перевірок пароля (зміна пароля, видалення акаунта) дозволено з однієї IP */
   passwordLimiter: RequestHandler;
+  /** Сповіщення модератору (відхилений відгук змінено й знову чекає перевірки) */
+  notifier?: Notifier;
 }
 
-export function meRouter({ prisma, auth, saveLimiter, passwordLimiter }: MeRouteDeps): Router {
+export function meRouter({ prisma, auth, saveLimiter, passwordLimiter, notifier = silentNotifier }: MeRouteDeps): Router {
   const router = Router();
 
   router.use(auth.requireUser, (_req, res, next) => {
@@ -64,6 +68,18 @@ export function meRouter({ prisma, auth, saveLimiter, passwordLimiter }: MeRoute
   // «Мої відгуки»: зокрема ті, що ще чекають перевірки чи відхилені
   router.get('/reviews', async (_req, res) => {
     res.json(await listUserReviews(prisma, userId(res)));
+  });
+
+  // Змінити відгук, що чекає перевірки чи відхилений (опублікований — 409); після зміни він знову на перевірці
+  router.patch('/reviews/:id', saveLimiter, async (req, res) => {
+    res.json(await editUserReview(prisma, userId(res), IdParam.parse(req.params.id), EditReviewBody.parse(req.body), (html) =>
+      notifyInBackground(notifier, html, req.log ?? console)
+    ));
+  });
+
+  router.delete('/reviews/:id', async (req, res) => {
+    await deleteUserReview(prisma, userId(res), IdParam.parse(req.params.id));
+    res.status(204).end();
   });
 
   return router;

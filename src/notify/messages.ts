@@ -14,9 +14,9 @@ const line = (label: string, value: string | number | null | undefined) =>
 const join = (lines: (string | null)[]) => lines.filter((l) => l !== null).join('\n');
 const quote = (text: string | null) => (text ? `<blockquote>${escapeHtml(text)}</blockquote>` : null);
 
-export function reviewMessage(review: Review, routeName: string): string {
+export function reviewMessage(review: Review, routeName: string, title = 'Новий відгук на модерацію'): string {
   return join([
-    `⭐ <b>Новий відгук на модерацію</b> · #${review.id}`,
+    `⭐ <b>${title}</b> · #${review.id}`,
     line('Маршрут', routeName),
     line('Автор', review.authorName),
     review.userId ? '👤 з акаунта на сайті' : null,

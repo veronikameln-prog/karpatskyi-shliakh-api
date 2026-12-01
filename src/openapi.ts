@@ -8,7 +8,7 @@ import { LIMITS } from './domain/planner.js';
 import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UsersAdminQuery } from './schemas/admin.js';
 import { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from './schemas/auth.js';
 import { ReviewsQuery, RoutesQuery } from './schemas/catalog.js';
-import { FeaturedQuery, ReviewBody, RouteReviewsQuery } from './schemas/reviews.js';
+import { FeaturedQuery, ReviewBody, RouteReviewsQuery, EditReviewBody } from './schemas/reviews.js';
 import { ContactBody, SaveTripBody, TripParams, TripRequestBody } from './schemas/trip.js';
 
 type JsonSchema = Record<string, unknown>;
@@ -118,6 +118,10 @@ export function openApiDocument(version: string) {
       },
       '/api/me/trips/{id}': { delete: { tags: ['Акаунт'], summary: 'Видалити свій похід', security: user, parameters: [idParam('Похід')], responses: { '204': { description: 'Видалено' }, '401': error('Потрібен вхід'), '404': error('Похід не знайдено (зокрема чужий)') } } },
       '/api/me/reviews': { get: { tags: ['Акаунт'], summary: '«Мої відгуки» зі статусом модерації', security: user, responses: { '200': ok('{ items }'), '401': error('Потрібен вхід') } } },
+      '/api/me/reviews/{id}': {
+        patch: { tags: ['Акаунт'], summary: 'Змінити свій відгук (оцінка й текст) — він знову йде на перевірку', security: user, parameters: [idParam('Відгук')], requestBody: body(EditReviewBody), responses: { '200': ok('Відгук зі статусом pending'), '400': error('Помилки полів'), '404': error('Відгук не знайдено (зокрема чужий)'), '409': error('Опублікований відгук можна лише видалити') } },
+        delete: { tags: ['Акаунт'], summary: 'Видалити свій відгук', security: user, parameters: [idParam('Відгук')], responses: { '204': { description: 'Видалено' }, '404': error('Відгук не знайдено (зокрема чужий)') } }
+      },
 
       '/api/admin/login': { post: { tags: ['Адмінка'], summary: 'Вхід адміністратора → токен на 8 годин', requestBody: body(LoginInput), responses: { '200': ok('{ token, role, expiresAt }'), '401': error('Неправильний пароль'), '429': error('Забагато спроб') } } },
       '/api/admin/demo-login': { post: { tags: ['Адмінка'], summary: 'Демо-вхід: лише перегляд, контакти знеособлено', responses: { '200': ok('{ token, role: demo }') } } },
