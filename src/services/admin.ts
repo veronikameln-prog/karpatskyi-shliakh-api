@@ -86,6 +86,7 @@ export const tripRequestDto = (request: TripRequest) => ({
   email: request.email,
   phone: request.phone,
   comment: request.comment,
+  fromAccount: request.userId !== null,
   region: request.regionId,
   days: request.days,
   people: request.people,

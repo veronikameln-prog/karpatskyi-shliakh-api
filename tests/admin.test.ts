@@ -138,6 +138,8 @@ describe('заявки й повідомлення', () => {
     const list = await request(app).get('/api/admin/requests').set(auth());
     assert.equal(list.body.items[0].email, 'olena@example.com');
     assert.deepEqual(list.body.items[0].extras, ['transfer']);
+    assert.equal(list.body.items[0].fromAccount, false);
+    assert.doesNotMatch(sent[0]!, /з акаунта/);
     assert.equal(list.body.counts.new, 1);
 
     const done = await request(app).patch(`/api/admin/requests/${created.body.id}`).set(auth()).send({ status: 'done' });

@@ -102,11 +102,11 @@ export function createApp({
     app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
   }
 
-  if (accounts) {
+  const userAuth = accounts ? createUserAuth({ secret: accounts.secret, now }) : undefined;
+  if (userAuth) {
     const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: registerLimit, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато реєстрацій. Спробуй за годину.') });
     // Як в адмінці: рахуємо лише невдалі входи, щоб не заважати людям, які просто часто заходять
     const accountLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.') });
-    const userAuth = createUserAuth({ secret: accounts.secret, now });
     const saveLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато збережень. Зачекай кілька хвилин.') });
     app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter }));
     app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter }));
@@ -114,7 +114,7 @@ export function createApp({
     app.use(['/api/auth', '/api/me'], (_req, _res, next) => next(new HttpError(503, 'ACCOUNTS_DISABLED', 'Акаунти тимчасово недоступні.')));
   }
 
-  app.use('/api', apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }));
+  app.use('/api', apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userIdOf: userAuth?.userIdOf }));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

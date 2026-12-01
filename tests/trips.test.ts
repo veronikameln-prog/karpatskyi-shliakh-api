@@ -106,6 +106,41 @@ describe('POST /api/trips/requests', () => {
     assert.equal(res.body.id, null);
     assert.equal(await prisma.tripRequest.count(), 0);
   });
+
+  describe('від користувача з акаунтом', () => {
+    const secret = 's'.repeat(32);
+    const accountsApp = createApp({ prisma, corsOrigins: [], logging: false, accounts: { secret }, registerLimit: 1000 });
+    const signUp = async (email: string) => {
+      const res = await request(accountsApp).post('/api/auth/register').send({ name: 'Олена Кравченко', email, password: 'karpaty2026' });
+      return { id: res.body.user.id as number, auth: `Bearer ${res.body.token}` };
+    };
+
+    it('з токеном — заявка прив’язана до акаунта, а відповідь має повідомлення для людини', async () => {
+      const olena = await signUp('olena-request@example.com');
+      const res = await request(accountsApp).post('/api/trips/requests').set('Authorization', olena.auth).send({ ...trip, ...contact });
+      assert.equal(res.status, 201);
+      assert.match(res.body.message, /Заявку надіслано/);
+      const saved = await prisma.tripRequest.findUniqueOrThrow({ where: { id: res.body.id } });
+      assert.equal(saved.userId, olena.id);
+    });
+
+    it('без токена чи з недійсним токеном — звичайна заявка від гостя', async () => {
+      const guest = await request(accountsApp).post('/api/trips/requests').send({ ...trip, ...contact });
+      const forged = await request(accountsApp).post('/api/trips/requests').set('Authorization', 'Bearer broken.token').send({ ...trip, ...contact });
+      assert.equal(guest.status, 201);
+      assert.equal(forged.status, 201);
+      const saved = await prisma.tripRequest.findMany({ where: { id: { in: [guest.body.id, forged.body.id] } } });
+      assert.deepEqual(saved.map((r) => r.userId), [null, null]);
+    });
+
+    it('акаунт видалено, а токен живий — заявка все одно приймається, без автора', async () => {
+      const temp = await signUp('temp-request@example.com');
+      await prisma.user.delete({ where: { id: temp.id } });
+      const res = await request(accountsApp).post('/api/trips/requests').set('Authorization', temp.auth).send({ ...trip, ...contact });
+      assert.equal(res.status, 201);
+      assert.equal((await prisma.tripRequest.findUniqueOrThrow({ where: { id: res.body.id } })).userId, null);
+    });
+  });
 });
 
 describe('POST /api/contact', () => {

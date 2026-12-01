@@ -37,17 +37,22 @@ export async function quoteTrip(prisma: PrismaClient, params: TripParams) {
   };
 }
 
+const REQUEST_RECEIVED = "Заявку надіслано. Зв'яжемося з тобою протягом доби.";
+
 export async function createTripRequest(prisma: PrismaClient, body: TripRequestBody, notify: Notify = () => {}, userId?: number) {
   await assertRegion(prisma, body.region);
   // Суму рахує сервер: що б не прислав браузер, у заявку потрапляє чесний розрахунок
   const { total, perPerson } = calculateTrip(body);
 
   // Бот заповнив сховане поле — відповідаємо як зазвичай, але нічого не зберігаємо
-  if (body.website) return { id: null, total, perPerson };
+  if (body.website) return { id: null, total, perPerson, message: REQUEST_RECEIVED };
+
+  // Акаунт могли видалити, поки токен ще живий, — тоді заявка просто без автора
+  const authorId = userId && (await prisma.user.count({ where: { id: userId } })) ? userId : null;
 
   const request = await prisma.tripRequest.create({
     data: {
-      userId: userId ?? null,
+      userId: authorId,
       name: body.name,
       email: body.email,
       phone: body.phone ?? null,
@@ -65,7 +70,7 @@ export async function createTripRequest(prisma: PrismaClient, body: TripRequestB
   });
   const region = request.regionId ? await prisma.region.findUnique({ where: { id: request.regionId }, select: { name: true } }) : null;
   notify(tripRequestMessage(request, region?.name ?? null));
-  return { id: request.id, total, perPerson };
+  return { id: request.id, total, perPerson, message: REQUEST_RECEIVED };
 }
 
 const CONTACT_RECEIVED = 'Повідомлення отримано. Відповімо протягом доби.';

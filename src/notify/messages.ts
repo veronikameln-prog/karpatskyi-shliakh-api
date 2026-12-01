@@ -34,6 +34,7 @@ export function tripRequestMessage(request: TripRequest, regionName: string | nu
     line("Ім'я", request.name),
     line('Email', request.email),
     line('Телефон', request.phone),
+    request.userId ? '👤 з акаунта на сайті' : null,
     '',
     line('Регіон', regionName ?? 'будь-який'),
     line('Тривалість', `${request.days} дн., ${request.people} ос.`),

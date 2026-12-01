@@ -19,6 +19,8 @@ export interface ApiDeps {
   writeLimiter: RequestHandler;
   /** Сповіщення про нові відгуки, заявки й повідомлення */
   notifier: Notifier;
+  /** Хто надсилає (необов'язково): id користувача з токена акаунта або null */
+  userIdOf?: (token: string) => number | null;
 }
 
 /** Каталог змінюється рідко: браузер і CDN можуть тримати відповідь хвилину, а ще 5 хвилин — віддавати стару, поки оновлюють */
@@ -27,8 +29,13 @@ const cacheCatalog: RequestHandler = (_req, res, next) => {
   next();
 };
 
-export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }: ApiDeps): Router {
+export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userIdOf }: ApiDeps): Router {
   const router = Router();
+  /** Вхід тут необов'язковий: дійсний токен акаунта — запам'ятовуємо автора; немає чи недійсний — заявка від гостя */
+  const optionalUserId = (req: { headers: { authorization?: string } }) => {
+    const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+    return scheme === 'Bearer' && token && userIdOf ? (userIdOf(token) ?? undefined) : undefined;
+  };
   // Надсилаємо у фоні: збій Telegram не ламає збереження, лише пишеться в лог
   const notifyFor = (req: { log?: { error: (obj: object, msg: string) => void } }) => (html: string) =>
     notifyInBackground(notifier, html, req.log ?? console);
@@ -89,7 +96,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }: ApiD
 
   // Заявка на похід із конструктора
   router.post('/trips/requests', writeLimiter, async (req, res) => {
-    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body), notifyFor(req)));
+    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body), notifyFor(req), optionalUserId(req)));
   });
 
   // Зберегти план із конструктора й отримати коротке посилання
