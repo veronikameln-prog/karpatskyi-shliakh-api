@@ -81,7 +81,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userId
 
   // Новий відгук — на премодерацію (202: прийнято, але ще не опубліковано)
   router.post('/routes/:id/reviews', writeLimiter, async (req, res) => {
-    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body), notifyFor(req)));
+    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body), notifyFor(req), optionalUserId(req)));
   });
 
   // Найкращі відгуки для головної сторінки

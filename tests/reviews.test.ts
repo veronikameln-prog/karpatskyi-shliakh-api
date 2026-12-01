@@ -1,6 +1,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { createApp } from '../src/app.js';
 import { prisma, resetDb, testApp } from './helpers.js';
 import { seed } from '../src/db/seed.js';
 
@@ -114,5 +115,54 @@ describe('CORS', () => {
       .set('Access-Control-Request-Method', 'POST')
       .set('Access-Control-Request-Headers', 'content-type,idempotency-key');
     assert.match(String(res.headers['access-control-allow-headers']), /Idempotency-Key/i);
+  });
+});
+
+describe('відгуки з акаунта', () => {
+  const secret = 's'.repeat(32);
+  const accountsApp = createApp({ prisma, corsOrigins: [], logging: false, accounts: { secret }, registerLimit: 1000 });
+  const signUp = async (email: string) => {
+    const res = await request(accountsApp).post('/api/auth/register').send({ name: 'Тарас Гуцул', email, password: 'karpaty2026' });
+    return { id: res.body.user.id as number, auth: `Bearer ${res.body.token}` };
+  };
+  beforeEach(() => prisma.review.deleteMany({ where: { routeId: 'hoverla' } }));
+
+  it('з токеном — відгук прив’язаний до акаунта; після публікації має позначку fromAccount', async () => {
+    const taras = await signUp('taras-review@example.com');
+    const res = await request(accountsApp).post('/api/routes/hoverla/reviews').set('Authorization', taras.auth).send(review);
+    assert.equal(res.status, 202);
+    const saved = await prisma.review.findUniqueOrThrow({ where: { id: res.body.id } });
+    assert.equal(saved.userId, taras.id);
+
+    await prisma.review.update({ where: { id: saved.id }, data: { status: 'PUBLISHED', publishedAt: new Date() } });
+    await request(accountsApp).post('/api/routes/hoverla/reviews').send(review);
+    await prisma.review.updateMany({ where: { routeId: 'hoverla', userId: null }, data: { status: 'PUBLISHED', publishedAt: new Date(Date.now() - 1000) } });
+    const list = await request(accountsApp).get('/api/routes/hoverla/reviews');
+    assert.deepEqual(list.body.items.map((r: { fromAccount: boolean }) => r.fromAccount), [true, false]);
+  });
+
+  it('«Мої відгуки»: лише свої, з назвою маршруту й статусом, зокрема ті, що чекають перевірки', async () => {
+    const olha = await signUp('olha-review@example.com');
+    const other = await signUp('other-review@example.com');
+    await request(accountsApp).post('/api/routes/hoverla/reviews').set('Authorization', olha.auth).send(review);
+    await request(accountsApp).post('/api/routes/hoverla/reviews').set('Authorization', other.auth).send(review);
+
+    const mine = await request(accountsApp).get('/api/me/reviews').set('Authorization', olha.auth);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.items.length, 1);
+    assert.equal(mine.body.items[0].status, 'pending');
+    assert.equal(mine.body.items[0].routeName, 'Говерла із Заросляка');
+    assert.equal((await request(accountsApp).get('/api/me/reviews')).status, 401);
+  });
+
+  it('недійсний токен чи видалений акаунт — відгук приймається як від гостя', async () => {
+    const forged = await request(accountsApp).post('/api/routes/hoverla/reviews').set('Authorization', 'Bearer broken.token').send(review);
+    const temp = await signUp('temp-review@example.com');
+    await prisma.user.delete({ where: { id: temp.id } });
+    const deleted = await request(accountsApp).post('/api/routes/hoverla/reviews').set('Authorization', temp.auth).send(review);
+    assert.equal(forged.status, 202);
+    assert.equal(deleted.status, 202);
+    const saved = await prisma.review.findMany({ where: { id: { in: [forged.body.id, deleted.body.id] } } });
+    assert.deepEqual(saved.map((r) => r.userId), [null, null]);
   });
 });

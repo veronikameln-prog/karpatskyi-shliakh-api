@@ -65,6 +65,8 @@ export function toReviewJson(review: Review) {
     route: review.routeId,
     rating: review.rating,
     text: review.text,
+    /** Автор писав з акаунта на сайті (а не як гість) */
+    fromAccount: review.userId !== null,
     publishedAt: review.publishedAt?.toISOString() ?? null
   };
 }

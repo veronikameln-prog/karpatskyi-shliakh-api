@@ -19,6 +19,7 @@ export function reviewMessage(review: Review, routeName: string): string {
     `⭐ <b>Новий відгук на модерацію</b> · #${review.id}`,
     line('Маршрут', routeName),
     line('Автор', review.authorName),
+    review.userId ? '👤 з акаунта на сайті' : null,
     `<b>Оцінка:</b> ${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}`,
     '',
     quote(review.text),

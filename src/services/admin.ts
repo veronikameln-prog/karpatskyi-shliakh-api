@@ -45,6 +45,7 @@ export const reviewDto = (review: Review & { route: { name: string } }) => ({
   rating: review.rating,
   text: review.text,
   status: lower(review.status),
+  fromAccount: review.userId !== null,
   createdAt: review.createdAt.toISOString(),
   publishedAt: review.publishedAt?.toISOString() ?? null
 });

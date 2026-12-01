@@ -47,13 +47,38 @@ export async function featuredReviews(prisma: PrismaClient, limit: number) {
 }
 
 /** Новий відгук іде на премодерацію: на сайті з'явиться лише після схвалення */
-export async function createReview(prisma: PrismaClient, routeId: string, body: ReviewBody, notify: Notify = () => {}) {
+export async function createReview(prisma: PrismaClient, routeId: string, body: ReviewBody, notify: Notify = () => {}, userId?: number) {
   const route = await findRoute(prisma, routeId);
   // Бот заповнив пастку — відповідаємо як зазвичай, але нічого не зберігаємо
   if (body.website) return { id: null, status: 'pending' as const, message: REVIEW_ACCEPTED };
+  // Акаунт могли видалити, поки токен ще живий, — тоді відгук просто без автора-акаунта
+  const authorId = userId && (await prisma.user.count({ where: { id: userId } })) ? userId : null;
   const review = await prisma.review.create({
-    data: { routeId, authorName: body.name, rating: body.rating, text: body.text, status: ReviewStatus.PENDING }
+    data: { routeId, userId: authorId, authorName: body.name, rating: body.rating, text: body.text, status: ReviewStatus.PENDING }
   });
   notify(reviewMessage(review, route.name));
   return { id: review.id, status: 'pending' as const, message: REVIEW_ACCEPTED };
+}
+
+const STATUS_OUT = { PENDING: 'pending', PUBLISHED: 'published', REJECTED: 'rejected' } as const;
+
+/** «Мої відгуки» в акаунті: усі відгуки користувача з їхнім статусом модерації, найновіші першими */
+export async function listUserReviews(prisma: PrismaClient, userId: number) {
+  const reviews = await prisma.review.findMany({
+    where: { userId },
+    include: { route: { select: { name: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+  });
+  return {
+    items: reviews.map((review) => ({
+      id: review.id,
+      route: review.routeId,
+      routeName: review.route.name,
+      rating: review.rating,
+      text: review.text,
+      status: STATUS_OUT[review.status],
+      createdAt: review.createdAt.toISOString(),
+      publishedAt: review.publishedAt?.toISOString() ?? null
+    }))
+  };
 }
