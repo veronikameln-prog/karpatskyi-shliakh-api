@@ -20,13 +20,16 @@ const app = createApp({
   logging: config.NODE_ENV !== 'test',
   notifier,
   admin: config.ADMIN_PASSWORD && config.ADMIN_TOKEN_SECRET ? { password: config.ADMIN_PASSWORD, secret: config.ADMIN_TOKEN_SECRET } : undefined,
-  adminDemo: config.ADMIN_DEMO
+  adminDemo: config.ADMIN_DEMO,
+  // Той самий кореневий секрет; ключ для токенів користувачів виводиться з нього окремо
+  accounts: config.ADMIN_TOKEN_SECRET ? { secret: config.ADMIN_TOKEN_SECRET } : undefined
 });
 
 const server = app.listen(config.PORT, () => {
   console.log(`Карпатський шлях API: http://localhost:${config.PORT}/api/health`);
   console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
   console.log(config.ADMIN_PASSWORD ? 'Адмінка: увімкнена' : 'Адмінка: не налаштована (/api/admin вимкнено)');
+  console.log(config.ADMIN_TOKEN_SECRET ? 'Акаунти: увімкнені' : 'Акаунти: вимкнені (немає ADMIN_TOKEN_SECRET)');
 });
 
 async function shutdown(signal: string) {

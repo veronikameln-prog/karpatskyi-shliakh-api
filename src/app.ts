@@ -10,6 +10,8 @@ import type { PrismaClient } from '@prisma/client';
 import { apiRouter } from './routes.js';
 import { adminRouter } from './admin-routes.js';
 import { createAdminAuth } from './auth/admin-auth.js';
+import { authRouter } from './auth-routes.js';
+import { createUserAuth } from './auth/user-auth.js';
 import { HttpError } from './http-error.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
@@ -31,6 +33,10 @@ export interface AppOptions {
   loginLimit?: number;
   /** Демо-вхід в адмінку без пароля (лише перегляд, контакти знеособлено) */
   adminDemo?: boolean;
+  /** Акаунти користувачів: кореневий секрет токенів (ADMIN_TOKEN_SECRET). Без нього /api/auth вимкнено. */
+  accounts?: { secret: string };
+  /** Скільки акаунтів можна створити з однієї IP за годину */
+  registerLimit?: number;
   now?: () => Date;
 }
 
@@ -47,6 +53,8 @@ export function createApp({
   admin,
   loginLimit = 5,
   adminDemo = true,
+  accounts,
+  registerLimit = 5,
   now = () => new Date()
 }: AppOptions) {
   const app = express();
@@ -91,6 +99,15 @@ export function createApp({
     app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter, demoLimiter }));
   } else {
     app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
+  }
+
+  if (accounts) {
+    const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: registerLimit, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато реєстрацій. Спробуй за годину.') });
+    // Як в адмінці: рахуємо лише невдалі входи, щоб не заважати людям, які просто часто заходять
+    const accountLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.') });
+    app.use('/api/auth', authRouter({ prisma, auth: createUserAuth({ secret: accounts.secret, now }), registerLimiter, loginLimiter: accountLoginLimiter }));
+  } else {
+    app.use('/api/auth', (_req, _res, next) => next(new HttpError(503, 'ACCOUNTS_DISABLED', 'Акаунти тимчасово недоступні.')));
   }
 
   app.use('/api', apiRouter({ prisma, quoteLimiter, writeLimiter, notifier }));
