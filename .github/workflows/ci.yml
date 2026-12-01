@@ -1,0 +1,42 @@
+# Перевірки на кожен push і pull request: типи, усі тести на справжній PostgreSQL, збірка.
+# Render деплоїть main автоматично, тож червоний CI — сигнал не мержити.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: karpaty
+          POSTGRES_PASSWORD: karpaty
+          POSTGRES_DB: karpaty_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U karpaty"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://karpaty:karpaty@localhost:5434/karpaty_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Перевірка типів
+        run: npm run typecheck
+      - name: Тести
+        run: npm test
+      - name: Збірка
+        run: npm run build
