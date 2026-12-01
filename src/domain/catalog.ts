@@ -1,6 +1,6 @@
 /* Правила каталогу, спільні для seed, пошуку й (згодом) адмінки. */
 
-import { estimatePerPerson } from './pricing.js';
+import { estimatePerPerson } from './planner.js';
 
 /** Пошук без урахування регістру й апострофів: «хомяк» знайде «Хом'як» — як у каталозі на сайті */
 export const normalizeSearch = (text: string) =>

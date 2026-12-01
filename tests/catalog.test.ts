@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { prisma, resetDb, testApp } from './helpers.js';
 import { loadSeedData, seed, type SeedData } from '../src/db/seed.js';
-import { estimatePerPerson, tripCost } from '../src/domain/pricing.js';
+import { estimatePerPerson } from '../src/domain/planner.js';
 import { normalizeSearch } from '../src/domain/catalog.js';
 
 const app = testApp();
@@ -38,15 +38,9 @@ function siteFilter(f: { q?: string; region?: string; difficulty?: string; days?
     .map((r) => r.id);
 }
 
-describe('ціни — ті самі, що в конструкторі на сайті', () => {
+describe('оцінка для фільтра бюджету', () => {
   it('Говерла (1 день): їжа 2×450 + трансфер 2×700 = 2300, з особи 1150', () => {
-    assert.deepEqual(tripCost({ days: 1, people: 2, stay: 'hut', extras: ['transfer'] }), { nights: 0, total: 2300, perPerson: 1150 });
     assert.equal(estimatePerPerson({ days: 1 }), 1150);
-  });
-
-  it('3 дні, колиба, гід і прокат на 4 людей', () => {
-    // їжа 450·3·4=5400, колиба 400·2·4=3200, гід 2500·3=7500, прокат 250·3·4=3000
-    assert.deepEqual(tripCost({ days: 3, people: 4, stay: 'hut', extras: ['guide', 'rent'] }), { nights: 2, total: 19100, perPerson: 4775 });
   });
 });
 

@@ -215,3 +215,17 @@ model ContactMessage {
 
   @@index([status, createdAt])
 }
+
+/// План походу з конструктора, збережений за коротким посиланням planner.html?plan=…
+/// Акаунт не потрібен: посилання і є «ключем» до плану.
+model Plan {
+  /// 8 символів [0-9A-Za-z] — коротко для посилання й не підбирається перебором
+  id        String   @id @db.VarChar(8)
+  /// Параметри конструктора (region, days, people, difficulty, stay, extras)
+  input     Json
+  /// Сума, порахована на сервері в момент збереження, грн
+  total     Int
+  perPerson Int
+  views     Int      @default(0)
+  createdAt DateTime @default(now())
+}

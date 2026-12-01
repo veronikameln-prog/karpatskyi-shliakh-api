@@ -1,12 +1,21 @@
-/* Маршрути API: стан сервера й каталог. Конструктор, заявки й акаунти додаються на наступних етапах. */
+/* Маршрути API: стан сервера, каталог, відгуки, конструктор походу, плани за посиланням і форми. */
 
 import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { ReviewsQuery, RoutesQuery, SlugParam } from './schemas/catalog.js';
+import { ContactBody, TripParams, TripRequestBody } from './schemas/trip.js';
 import { getCatalog, getRegion, getRoute, listRegions, listReviews, listRoutes } from './services/catalog.js';
+import { FeaturedQuery, ReviewBody, RouteReviewsQuery } from './schemas/reviews.js';
+import { createContactMessage, createTripRequest, quoteTrip } from './services/trips.js';
+import { createReview, featuredReviews, listRouteReviews } from './services/reviews.js';
+import { createPlan, getPlan } from './services/plans.js';
 
 export interface ApiDeps {
   prisma: PrismaClient;
+  /** Ліміт на розрахунки конструктора (часті, але дешеві) */
+  quoteLimiter: RequestHandler;
+  /** Ліміт на заявки й повідомлення (рідкі; захист від спаму) */
+  writeLimiter: RequestHandler;
 }
 
 /** Каталог змінюється рідко: браузер і CDN можуть тримати відповідь хвилину, а ще 5 хвилин — віддавати стару, поки оновлюють */
@@ -15,7 +24,7 @@ const cacheCatalog: RequestHandler = (_req, res, next) => {
   next();
 };
 
-export function apiRouter({ prisma }: ApiDeps): Router {
+export function apiRouter({ prisma, quoteLimiter, writeLimiter }: ApiDeps): Router {
   const router = Router();
 
   // Хостинг і моніторинг перевіряють, чи сервер живий і чи доступна база
@@ -50,6 +59,46 @@ export function apiRouter({ prisma }: ApiDeps): Router {
 
   router.get('/reviews', cacheCatalog, async (req, res) => {
     res.json(await listReviews(prisma, ReviewsQuery.parse(req.query)));
+  });
+
+  // Відгуки маршруту: без кешу, щоб щойно схвалений відгук з'являвся одразу
+  router.get('/routes/:id/reviews', async (req, res) => {
+    res.json(await listRouteReviews(prisma, SlugParam.parse(req.params.id), RouteReviewsQuery.parse(req.query)));
+  });
+
+  // Новий відгук — на премодерацію (202: прийнято, але ще не опубліковано)
+  router.post('/routes/:id/reviews', writeLimiter, async (req, res) => {
+    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body)));
+  });
+
+  // Найкращі відгуки для головної сторінки
+  router.get('/reviews/featured', cacheCatalog, async (req, res) => {
+    res.json(await featuredReviews(prisma, FeaturedQuery.parse(req.query).limit));
+  });
+
+  // Конструктор: розрахунок вартості, попередження й підібрані маршрути
+  router.post('/trips/quote', quoteLimiter, async (req, res) => {
+    res.json(await quoteTrip(prisma, TripParams.parse(req.body)));
+  });
+
+  // Заявка на похід із конструктора
+  router.post('/trips/requests', writeLimiter, async (req, res) => {
+    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body)));
+  });
+
+  // Зберегти план із конструктора й отримати коротке посилання
+  router.post('/plans', writeLimiter, async (req, res) => {
+    const plan = await createPlan(prisma, TripParams.parse(req.body));
+    res.status(201).location(`/api/plans/${plan.id}`).json(plan);
+  });
+
+  router.get('/plans/:id', async (req, res) => {
+    res.json(await getPlan(prisma, req.params.id));
+  });
+
+  // Форма «Напиши нам» на сторінці «Про нас»
+  router.post('/contact', writeLimiter, async (req, res) => {
+    res.status(201).json(await createContactMessage(prisma, ContactBody.parse(req.body)));
   });
 
   return router;
