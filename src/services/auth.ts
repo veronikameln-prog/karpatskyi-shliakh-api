@@ -1,10 +1,10 @@
-/* Акаунти користувачів: реєстрація, вхід, профіль. */
+/* Акаунти користувачів: реєстрація, вхід, профіль, зміна пароля, видалення акаунта. */
 
 import { Prisma, type PrismaClient, type User } from '@prisma/client';
 import { getDummyHash, hashPassword, verifyPassword } from '../auth/passwords.js';
 import { signInRequired, type UserAuth } from '../auth/user-auth.js';
 import { HttpError } from '../http-error.js';
-import type { LoginBody, RegisterBody } from '../schemas/auth.js';
+import type { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from '../schemas/auth.js';
 
 /** Що бачить браузер: без хеша пароля */
 export const userDto = (user: User) => ({
@@ -17,7 +17,7 @@ export const userDto = (user: User) => ({
 const emailTaken = () =>
   new HttpError(409, 'EMAIL_TAKEN', 'Цей email уже зареєстровано.', { email: 'Цей email уже зареєстровано. Спробуй увійти.' });
 
-const session = (auth: UserAuth, user: User) => ({ ...auth.issueToken(user.id), user: userDto(user) });
+const session = (auth: UserAuth, user: User) => ({ ...auth.issueToken(user.id, user.passwordHash), user: userDto(user) });
 
 export async function register(prisma: PrismaClient, auth: UserAuth, body: RegisterBody) {
   // Бот заповнив пастку — не створюємо акаунт і не видаємо токен
@@ -45,4 +45,34 @@ export async function me(prisma: PrismaClient, userId: number) {
   // Акаунт видалили, а токен ще живий — просимо увійти знову
   if (!user) throw signInRequired('Сесія завершилась — увійди ще раз.');
   return { user: userDto(user) };
+}
+
+async function findUser(prisma: PrismaClient, userId: number) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw signInRequired('Сесія завершилась — увійди ще раз.');
+  return user;
+}
+
+/** Неправильний пароль у формі налаштувань — 400 біля поля (а не 401: людина лишається в акаунті) */
+const wrongPassword = (field: string) => new HttpError(400, 'WRONG_PASSWORD', 'Неправильний пароль.', { [field]: 'Неправильний пароль.' });
+
+export async function updateProfile(prisma: PrismaClient, userId: number, body: ProfileBody) {
+  await findUser(prisma, userId);
+  const user = await prisma.user.update({ where: { id: userId }, data: { name: body.name } });
+  return { user: userDto(user) };
+}
+
+/** Новий пароль виходить з акаунта на всіх інших пристроях; цей пристрій отримує свіжий токен */
+export async function changePassword(prisma: PrismaClient, auth: UserAuth, userId: number, body: ChangePasswordBody) {
+  const user = await findUser(prisma, userId);
+  if (!(await verifyPassword(body.currentPassword, user.passwordHash))) throw wrongPassword('currentPassword');
+  const updated = await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(body.newPassword) } });
+  return session(auth, updated);
+}
+
+/** Видалення акаунта: зникають збережені походи; відгуки й заявки лишаються, але вже без прив'язки до акаунта */
+export async function deleteAccount(prisma: PrismaClient, userId: number, body: DeleteAccountBody) {
+  const user = await findUser(prisma, userId);
+  if (!(await verifyPassword(body.password, user.passwordHash))) throw wrongPassword('password');
+  await prisma.user.delete({ where: { id: userId } });
 }

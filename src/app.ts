@@ -11,7 +11,7 @@ import { apiRouter } from './routes.js';
 import { adminRouter } from './admin-routes.js';
 import { createAdminAuth } from './auth/admin-auth.js';
 import { authRouter } from './auth-routes.js';
-import { createUserAuth } from './auth/user-auth.js';
+import { createUserAuth, passwordVersion } from './auth/user-auth.js';
 import { meRouter } from './me-routes.js';
 import { HttpError } from './http-error.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
@@ -72,7 +72,7 @@ export function createApp({
   // Повтор того самого POST з тим самим Idempotency-Key повертає першу відповідь, а не створює дубль.
   // Вхід і адмінку не чіпаємо: там у відповідях токени, а дублів не буває.
   const replayDuplicates = idempotency({ now: () => now().getTime() });
-  app.use((req, res, next) => (/^\/api\/(auth|admin)(\/|$)/.test(req.path) ? next() : replayDuplicates(req, res, next)));
+  app.use((req, res, next) => (/^\/api\/(auth|admin|me\/password)(\/|$)/.test(req.path) ? next() : replayDuplicates(req, res, next)));
 
   const writeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -108,14 +108,21 @@ export function createApp({
     app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
   }
 
-  const userAuth = accounts ? createUserAuth({ secret: accounts.secret, now }) : undefined;
+  // Токен дійсний, лише поки користувач існує і пароль не змінювали (зміна пароля виходить з інших пристроїв)
+  const isCurrent = async (userId: number, version: string) => {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+    return user !== null && passwordVersion(user.passwordHash) === version;
+  };
+  const userAuth = accounts ? createUserAuth({ secret: accounts.secret, now, isCurrent }) : undefined;
   if (userAuth) {
     const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: registerLimit, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато реєстрацій. Спробуй за годину.') });
     // Як в адмінці: рахуємо лише невдалі входи, щоб не заважати людям, які просто часто заходять
     const accountLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.') });
     const saveLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато збережень. Зачекай кілька хвилин.') });
     app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter }));
-    app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter }));
+    // Зміна пароля й видалення акаунта теж перевіряють пароль — той самий ліміт невдалих спроб, що й вхід
+    const passwordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб. Спробуй через 15 хвилин.') });
+    app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter, passwordLimiter }));
   } else {
     app.use(['/api/auth', '/api/me'], (_req, _res, next) => next(new HttpError(503, 'ACCOUNTS_DISABLED', 'Акаунти тимчасово недоступні.')));
   }

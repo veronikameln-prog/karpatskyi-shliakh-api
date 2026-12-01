@@ -5,8 +5,8 @@
 
 import { z } from 'zod';
 import { LIMITS } from './domain/planner.js';
-import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery } from './schemas/admin.js';
-import { LoginBody, RegisterBody } from './schemas/auth.js';
+import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UsersAdminQuery } from './schemas/admin.js';
+import { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from './schemas/auth.js';
 import { ReviewsQuery, RoutesQuery } from './schemas/catalog.js';
 import { FeaturedQuery, ReviewBody, RouteReviewsQuery } from './schemas/reviews.js';
 import { ContactBody, SaveTripBody, TripParams, TripRequestBody } from './schemas/trip.js';
@@ -109,6 +109,9 @@ export function openApiDocument(version: string) {
       '/api/auth/register': { post: { tags: ['Акаунт'], summary: 'Реєстрація → токен на 30 днів', requestBody: body(RegisterBody), responses: { '201': ok('{ token, user }'), '409': error('Email уже зареєстровано'), ...common } } },
       '/api/auth/login': { post: { tags: ['Акаунт'], summary: 'Вхід → токен на 30 днів', requestBody: body(LoginBody), responses: { '200': ok('{ token, user }'), '401': error('Неправильний email або пароль'), ...common } } },
       '/api/auth/me': { get: { tags: ['Акаунт'], summary: 'Профіль', security: user, responses: { '200': ok('{ user }'), '401': error('Потрібен вхід') } } },
+      '/api/me': { delete: { tags: ['Акаунт'], summary: 'Видалити акаунт (з паролем): походи видаляються, відгуки й заявки лишаються без прив\'язки', security: user, requestBody: body(DeleteAccountBody), responses: { '204': { description: 'Акаунт видалено' }, '400': error('Неправильний пароль'), '401': error('Потрібен вхід'), '429': error('Забагато невдалих спроб') } } },
+      '/api/me/profile': { patch: { tags: ['Акаунт'], summary: 'Змінити ім\'я', security: user, requestBody: body(ProfileBody), responses: { '200': ok('{ user }'), '401': error('Потрібен вхід'), ...common } } },
+      '/api/me/password': { post: { tags: ['Акаунт'], summary: 'Змінити пароль → новий токен; старі токени на інших пристроях перестають діяти', security: user, requestBody: body(ChangePasswordBody), responses: { '200': ok('{ token, user }'), '400': error('Неправильний поточний пароль або слабкий новий'), '401': error('Потрібен вхід'), '429': error('Забагато невдалих спроб') } } },
       '/api/me/trips': {
         get: { tags: ['Акаунт'], summary: '«Мої походи»', security: user, responses: { '200': ok('{ items, limit }'), '401': error('Потрібен вхід') } },
         post: { tags: ['Акаунт'], summary: 'Зберегти похід в акаунт (до 50)', security: user, parameters: [idempotencyHeader], requestBody: body(SaveTripBody), responses: { '201': ok('Збережений похід'), '401': error('Потрібен вхід'), '409': error('Досягнуто ліміту походів'), ...common } }
@@ -126,6 +129,7 @@ export function openApiDocument(version: string) {
       },
       '/api/admin/requests': { get: { tags: ['Адмінка'], summary: 'Заявки на похід', security: adminOnly, parameters: queryParams(RequestsAdminQuery), responses: { '200': ok('Сторінка заявок'), '401': error('Потрібен вхід') } } },
       '/api/admin/requests/{id}': { patch: { tags: ['Адмінка'], summary: 'Змінити статус заявки', security: adminOnly, parameters: [idParam('Заявка')], requestBody: body(RequestStatusUpdate), responses: { '200': ok('Заявка'), '403': error('Демо-режим'), '404': error('Заявки немає') } } },
+      '/api/admin/users': { get: { tags: ['Адмінка'], summary: 'Акаунти користувачів з кількістю походів, відгуків і заявок (без паролів)', security: adminOnly, parameters: queryParams(UsersAdminQuery), responses: { '200': ok('Сторінка користувачів'), '401': error('Потрібен вхід') } } },
       '/api/admin/messages': { get: { tags: ['Адмінка'], summary: 'Повідомлення з форми', security: adminOnly, parameters: queryParams(RequestsAdminQuery), responses: { '200': ok('Сторінка повідомлень'), '401': error('Потрібен вхід') } } },
       '/api/admin/messages/{id}': { patch: { tags: ['Адмінка'], summary: 'Змінити статус повідомлення', security: adminOnly, parameters: [idParam('Повідомлення')], requestBody: body(RequestStatusUpdate), responses: { '200': ok('Повідомлення'), '403': error('Демо-режим'), '404': error('Повідомлення немає') } } }
     },

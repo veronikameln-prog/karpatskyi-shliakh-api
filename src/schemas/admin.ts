@@ -27,6 +27,12 @@ export const RequestsAdminQuery = z.object({
   pageSize
 });
 
+export const UsersAdminQuery = z.object({
+  q: z.string().trim().max(100, 'Пошук — до 100 символів.').optional().transform((value) => value || undefined),
+  page,
+  pageSize
+});
+
 export const ReviewStatusUpdate = z.object({
   status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' })
 });

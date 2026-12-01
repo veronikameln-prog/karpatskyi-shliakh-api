@@ -35,3 +35,17 @@ export const LoginBody = z.object({
   password: z.string({ message: 'Введи пароль.' }).min(1, 'Введи пароль.').max(PASSWORD.max, PASSWORD_MESSAGES.long)
 });
 export type LoginBody = z.infer<typeof LoginBody>;
+
+/** Зміна імені в профілі */
+export const ProfileBody = z.object({ name: nameField });
+export type ProfileBody = z.infer<typeof ProfileBody>;
+
+const currentPassword = z.string({ message: 'Введи поточний пароль.' }).min(1, 'Введи поточний пароль.').max(PASSWORD.max, PASSWORD_MESSAGES.long);
+
+/** Зміна пароля: поточний пароль підтверджує, що це власник акаунта */
+export const ChangePasswordBody = z.object({ currentPassword, newPassword });
+export type ChangePasswordBody = z.infer<typeof ChangePasswordBody>;
+
+/** Видалення акаунта — лише з паролем */
+export const DeleteAccountBody = z.object({ password: currentPassword });
+export type DeleteAccountBody = z.infer<typeof DeleteAccountBody>;

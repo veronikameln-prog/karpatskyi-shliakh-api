@@ -3,7 +3,7 @@
    але не бачить справжніх контактів людей: імена, email, телефони й тексти, які ще не опубліковані,
    замасковано. Статуси, суми, параметри походу й дати лишаються — вони людину не ідентифікують. */
 
-import type { ContactMessageDto, ReviewDto, TripRequestDto } from './admin.js';
+import type { AdminUserDto, ContactMessageDto, ReviewDto, TripRequestDto } from './admin.js';
 
 const DOTS = '•••';
 export const HIDDEN_TEXT = 'Текст приховано в демо-режимі';
@@ -52,3 +52,5 @@ export const maskContactMessage = (message: ContactMessageDto): ContactMessageDt
   phone: maskPhone(message.phone),
   message: HIDDEN_TEXT
 });
+
+export const maskUser = (user: AdminUserDto): AdminUserDto => ({ ...user, name: maskName(user.name), email: maskEmail(user.email) });

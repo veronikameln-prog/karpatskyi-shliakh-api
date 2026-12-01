@@ -4,6 +4,8 @@ import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import type { UserAuth } from './auth/user-auth.js';
 import { IdParam } from './schemas/admin.js';
+import { ChangePasswordBody, DeleteAccountBody, ProfileBody } from './schemas/auth.js';
+import { changePassword, deleteAccount, updateProfile } from './services/auth.js';
 import { SaveTripBody } from './schemas/trip.js';
 import { deleteSavedTrip, listSavedTrips, saveTrip } from './services/saved-trips.js';
 import { listUserReviews } from './services/reviews.js';
@@ -13,9 +15,11 @@ export interface MeRouteDeps {
   auth: UserAuth;
   /** Скільки збережень дозволено з однієї IP */
   saveLimiter: RequestHandler;
+  /** Скільки невдалих перевірок пароля (зміна пароля, видалення акаунта) дозволено з однієї IP */
+  passwordLimiter: RequestHandler;
 }
 
-export function meRouter({ prisma, auth, saveLimiter }: MeRouteDeps): Router {
+export function meRouter({ prisma, auth, saveLimiter, passwordLimiter }: MeRouteDeps): Router {
   const router = Router();
 
   router.use(auth.requireUser, (_req, res, next) => {
@@ -24,6 +28,25 @@ export function meRouter({ prisma, auth, saveLimiter }: MeRouteDeps): Router {
   });
 
   const userId = (res: { locals: Record<string, unknown> }) => res.locals.userId as number;
+
+  // ---------- Профіль ----------
+
+  router.patch('/profile', async (req, res) => {
+    res.json(await updateProfile(prisma, userId(res), ProfileBody.parse(req.body)));
+  });
+
+  // Новий пароль → новий токен для цього пристрою; старі токени на інших пристроях перестають діяти
+  router.post('/password', passwordLimiter, async (req, res) => {
+    res.json(await changePassword(prisma, auth, userId(res), ChangePasswordBody.parse(req.body)));
+  });
+
+  // Видалення акаунта (з паролем у тілі запиту)
+  router.delete('/', passwordLimiter, async (req, res) => {
+    await deleteAccount(prisma, userId(res), DeleteAccountBody.parse(req.body));
+    res.status(204).end();
+  });
+
+  // ---------- Мої походи ----------
 
   router.get('/trips', async (_req, res) => {
     res.json(await listSavedTrips(prisma, userId(res)));

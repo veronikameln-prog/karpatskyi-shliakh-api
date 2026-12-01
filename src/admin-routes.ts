@@ -6,18 +6,19 @@ import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { unauthorized, type AdminAuth } from './auth/admin-auth.js';
 import { HttpError } from './http-error.js';
-import { IdParam, LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery } from './schemas/admin.js';
+import { IdParam, LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UsersAdminQuery } from './schemas/admin.js';
 import {
   adminSummary,
   deleteReview,
   listContactMessages,
   listReviewsAdmin,
   listTripRequests,
+  listUsers,
   updateContactMessageStatus,
   updateReviewStatus,
   updateTripRequestStatus
 } from './services/admin.js';
-import { maskContactMessage, maskReview, maskTripRequest } from './services/demo-mask.js';
+import { maskContactMessage, maskReview, maskTripRequest, maskUser } from './services/demo-mask.js';
 
 export interface AdminRouteDeps {
   prisma: PrismaClient;
@@ -88,6 +89,12 @@ export function adminRouter({ prisma, auth, loginLimiter, demoLimiter }: AdminRo
   });
 
   // ---------- Повідомлення з форми ----------
+  // Акаунти користувачів: лише перегляд (без паролів); у демо-режимі імена й email знеособлено
+  router.get('/users', async (req, res) => {
+    const page = await listUsers(prisma, UsersAdminQuery.parse(req.query));
+    res.json(isDemo(res.locals) ? { ...page, items: page.items.map(maskUser) } : page);
+  });
+
   router.get('/messages', async (req, res) => {
     const page = await listContactMessages(prisma, RequestsAdminQuery.parse(req.query));
     res.json(isDemo(res.locals) ? { ...page, items: page.items.map(maskContactMessage) } : page);

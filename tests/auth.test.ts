@@ -102,9 +102,9 @@ describe('POST /api/auth/login і GET /api/auth/me', () => {
 
   it('/me без токена, з підробленим, простроченим чи адмінським токеном — 401', async () => {
     assert.equal((await request(app).get('/api/auth/me')).status, 401);
-    const forged = createUserAuth({ secret: 'x'.repeat(32) }).issueToken(1).token;
+    const forged = createUserAuth({ secret: 'x'.repeat(32) }).issueToken(1, 'hash').token;
     assert.equal((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${forged}`)).status, 401);
-    const expired = createUserAuth({ secret, now: () => new Date(Date.now() - 31 * 24 * 3600 * 1000) }).issueToken(1).token;
+    const expired = createUserAuth({ secret, now: () => new Date(Date.now() - 31 * 24 * 3600 * 1000) }).issueToken(1, 'hash').token;
     assert.equal((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${expired}`)).status, 401);
     const adminToken = createAdminAuth({ password: 'admin-password-1', secret }).issueToken().token;
     assert.equal((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${adminToken}`)).status, 401);

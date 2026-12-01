@@ -1,7 +1,7 @@
 /* Дані для адмінки: модерація відгуків, заявки на похід і повідомлення з форми.
    Назовні статуси — у нижньому регістрі (pending, in_progress), як їх приймає API. */
 
-import { Prisma, type ContactMessage, type PrismaClient, type RequestStatus, type Review, type ReviewStatus, type TripRequest } from '@prisma/client';
+import { Prisma, type ContactMessage, type PrismaClient, type RequestStatus, type Review, type ReviewStatus, type TripRequest, type User } from '@prisma/client';
 import { notFound } from '../http-error.js';
 import { REQUEST_STATUSES, REVIEW_STATUSES, type RequestStatusKey, type ReviewStatusKey } from '../schemas/admin.js';
 
@@ -146,10 +146,36 @@ export async function updateContactMessageStatus(prisma: PrismaClient, id: numbe
 
 /** Скільки чекає уваги: для бейджів на вкладках адмінки */
 export async function adminSummary(prisma: PrismaClient) {
-  const [pendingReviews, newRequests, newMessages] = await prisma.$transaction([
+  const [pendingReviews, newRequests, newMessages, users] = await prisma.$transaction([
     prisma.review.count({ where: { status: 'PENDING' } }),
     prisma.tripRequest.count({ where: { status: 'NEW' } }),
-    prisma.contactMessage.count({ where: { status: 'NEW' } })
+    prisma.contactMessage.count({ where: { status: 'NEW' } }),
+    prisma.user.count()
   ]);
-  return { pendingReviews, newRequests, newMessages };
+  return { pendingReviews, newRequests, newMessages, users };
+}
+
+// ---------- Користувачі ----------
+
+const userWithCounts = { _count: { select: { savedTrips: true, reviews: true, tripRequests: true } } } as const;
+
+export const adminUserDto = (user: User & { _count: { savedTrips: number; reviews: number; tripRequests: number } }) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  createdAt: user.createdAt.toISOString(),
+  trips: user._count.savedTrips,
+  reviews: user._count.reviews,
+  requests: user._count.tripRequests
+});
+export type AdminUserDto = ReturnType<typeof adminUserDto>;
+
+/** Список акаунтів (без хешів паролів), найновіші першими; пошук за ім'ям чи email */
+export async function listUsers(prisma: PrismaClient, { q, page, pageSize }: { q?: string; page: number; pageSize: number }) {
+  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { email: { contains: q, mode: 'insensitive' as const } }] } : {};
+  const [items, total] = await prisma.$transaction([
+    prisma.user.findMany({ where, include: userWithCounts, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.user.count({ where })
+  ]);
+  return { items: items.map(adminUserDto), ...pageMeta(page, pageSize, total) };
 }
