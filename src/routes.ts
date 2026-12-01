@@ -10,6 +10,11 @@ import { FeaturedQuery, ReviewBody, RouteReviewsQuery } from './schemas/reviews.
 import { createContactMessage, createTripRequest, quoteTrip } from './services/trips.js';
 import { createReview, featuredReviews, listRouteReviews } from './services/reviews.js';
 import { createPlan, getPlan } from './services/plans.js';
+import { openApiDocument } from './openapi.js';
+import { readFileSync } from 'node:fs';
+
+/** Версія з package.json (src/ і dist/ лежать на одному рівні під коренем проєкту) */
+const packageVersion = () => (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export interface ApiDeps {
   prisma: PrismaClient;
@@ -48,6 +53,13 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userId
     } catch {
       res.status(503).json({ status: 'degraded', db: 'unavailable' });
     }
+  });
+
+  // Опис API (OpenAPI 3.1) — будується один раз, при першому запиті
+  let openApi: ReturnType<typeof openApiDocument> | undefined;
+  router.get('/openapi.json', (_req, res) => {
+    openApi ??= openApiDocument(packageVersion());
+    res.set('Cache-Control', 'public, max-age=3600').json(openApi);
   });
 
   router.get('/catalog', cacheCatalog, async (_req, res) => {

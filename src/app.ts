@@ -16,6 +16,7 @@ import { meRouter } from './me-routes.js';
 import { HttpError } from './http-error.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
+import { idempotency } from './middleware/idempotency.js';
 
 export interface AppOptions {
   prisma: PrismaClient;
@@ -67,6 +68,11 @@ export function createApp({
   app.use(helmet());
   app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'Authorization'] }));
   app.use(express.json({ limit: '20kb' }));
+
+  // Повтор того самого POST з тим самим Idempotency-Key повертає першу відповідь, а не створює дубль.
+  // Вхід і адмінку не чіпаємо: там у відповідях токени, а дублів не буває.
+  const replayDuplicates = idempotency({ now: () => now().getTime() });
+  app.use((req, res, next) => (/^\/api\/(auth|admin)(\/|$)/.test(req.path) ? next() : replayDuplicates(req, res, next)));
 
   const writeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

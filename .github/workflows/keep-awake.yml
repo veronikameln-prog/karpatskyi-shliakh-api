@@ -1,0 +1,25 @@
+# Безкоштовний сервер Render засинає після 15 хвилин без запитів, і перший відвідувач чекає до ~50 секунд.
+# Цей workflow стукає в /api/health кожні 10 хвилин, щоб сервер не засинав.
+#
+# Важливо:
+# - на безкоштовному плані Render дає 750 годин на місяць на всі безкоштовні сервіси разом;
+#   один сервіс без сну — це ~744 години, тож другий безкоштовний сервіс без сну вже не поміститься;
+# - GitHub може запускати розклад із затримкою, а після 60 днів без комітів у репозиторії вимикає його —
+#   тоді увімкнути знову: Actions → Keep API awake → Enable workflow;
+# - вимкнути пінг: Actions → Keep API awake → «…» → Disable workflow.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: GET /api/health
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 10 https://karpatskyi-shliakh-api.onrender.com/api/health
