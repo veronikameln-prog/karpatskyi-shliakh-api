@@ -54,3 +54,9 @@ export const ContactBody = z.object({
   website: honeypotField
 });
 export type ContactBody = z.infer<typeof ContactBody>;
+
+/** Похід, який зберігають в акаунт: ті самі параметри + необов'язкова назва */
+export const SaveTripBody = TripParams.extend({
+  title: z.string().trim().max(80, 'Назва — не довше 80 символів.').optional().transform((value) => value || undefined)
+});
+export type SaveTripBody = z.infer<typeof SaveTripBody>;

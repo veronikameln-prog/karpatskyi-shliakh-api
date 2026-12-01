@@ -76,6 +76,9 @@ npm run dev          # http://localhost:3001/api/health
 | POST | `/api/auth/register` | `{ name, email, password }` → `201 { token, user }`; email уже є — `409 EMAIL_TAKEN` |
 | POST | `/api/auth/login` | `{ email, password }` → `{ token, user }`; помилка — `401` без підказки, що саме не так |
 | GET | `/api/auth/me` | профіль за `Authorization: Bearer <токен>` |
+| GET | `/api/me/trips` | «Мої походи»: збережені походи, найновіші першими |
+| POST | `/api/me/trips` | зберегти похід з конструктора (`title` необов'язковий); суму рахує сервер; до 50 походів |
+| DELETE | `/api/me/trips/:id` | видалити свій похід (`204`); чужий чи неіснуючий — `404` |
 
 Пароль — щонайменше 8 символів, літера й цифра; зберігається лише хеш scrypt із сіллю. Токен живе 30 днів і підписаний
 окремим ключем, похідним від `ADMIN_TOKEN_SECRET`, тож токен користувача не відкриває адмінку. Ліміти: 5 реєстрацій
