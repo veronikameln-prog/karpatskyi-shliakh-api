@@ -49,3 +49,14 @@ export type ChangePasswordBody = z.infer<typeof ChangePasswordBody>;
 /** Видалення акаунта — лише з паролем */
 export const DeleteAccountBody = z.object({ password: currentPassword });
 export type DeleteAccountBody = z.infer<typeof DeleteAccountBody>;
+
+/** «Забули пароль?»: лист із посиланням на цей email (якщо такий акаунт є) */
+export const PasswordResetRequestBody = z.object({ email });
+export type PasswordResetRequestBody = z.infer<typeof PasswordResetRequestBody>;
+
+/** Новий пароль за токеном із листа: ті самі правила, що при реєстрації */
+export const PasswordResetConfirmBody = z.object({
+  token: z.string({ message: 'Немає коду з листа.' }).trim().min(1, 'Немає коду з листа.').max(200, 'Посилання пошкоджене.'),
+  newPassword
+});
+export type PasswordResetConfirmBody = z.infer<typeof PasswordResetConfirmBody>;

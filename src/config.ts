@@ -36,6 +36,24 @@ const EnvSchema = z.object({
     .min(32, 'Секрет токенів — щонайменше 32 символи')
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  /** Листи (відновлення пароля) через Resend: ключ API, адреса відправника й адреса сайту для посилань у листах.
+      Усі три або жодної; без них відновлення пароля вимкнене (503), решта API працює як зазвичай. */
+  EMAIL_API_KEY: z
+    .string()
+    .regex(/^re_[\w-]{10,}$/, 'Ключ Resend має вигляд re_…')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  EMAIL_FROM: z
+    .string()
+    .regex(/^(?:[^<>]+ <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/, "Відправник: email або «Ім'я <email>»")
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  SITE_URL: z
+    .string()
+    .url('SITE_URL — повна адреса сайту, напр. https://karpatskyi-shliakh.netlify.app')
+    .transform((value) => value.replace(/\/+$/, ''))
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   /** Демо-вхід в адмінку (лише перегляд, контакти знеособлено). Вимкнути: ADMIN_DEMO=false */
   ADMIN_DEMO: z
     .enum(['true', 'false'])
@@ -45,6 +63,10 @@ const EnvSchema = z.object({
   .refine((env) => Boolean(env.TELEGRAM_BOT_TOKEN) === Boolean(env.TELEGRAM_CHAT_ID), {
     message: 'TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID задаються разом',
     path: ['TELEGRAM_CHAT_ID']
+  })
+  .refine((env) => [env.EMAIL_API_KEY, env.EMAIL_FROM, env.SITE_URL].filter(Boolean).length % 3 === 0, {
+    message: 'EMAIL_API_KEY, EMAIL_FROM і SITE_URL задаються разом',
+    path: ['EMAIL_API_KEY']
   })
   .refine((env) => !env.ADMIN_PASSWORD || Boolean(env.ADMIN_TOKEN_SECRET), {
     // Секрет без пароля — нормально (Render генерує секрет одразу, пароль додається пізніше): адмінка просто вимкнена

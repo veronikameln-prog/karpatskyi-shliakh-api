@@ -3,6 +3,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
+import { resendMailer } from './notify/mailer.js';
 import { loadConfig } from './config.js';
 import { silentNotifier, telegramNotifier } from './notify/notifier.js';
 
@@ -24,7 +25,11 @@ const app = createApp({
   // Idempotency-Key і ліміти запитів — у PostgreSQL, щоб пережити перезапуск (Render засинає)
   storage: 'database',
   // Той самий кореневий секрет; ключ для токенів користувачів виводиться з нього окремо
-  accounts: config.ADMIN_TOKEN_SECRET ? { secret: config.ADMIN_TOKEN_SECRET } : undefined
+  accounts: config.ADMIN_TOKEN_SECRET ? { secret: config.ADMIN_TOKEN_SECRET } : undefined,
+  passwordReset:
+    config.EMAIL_API_KEY && config.EMAIL_FROM && config.SITE_URL
+      ? { mailer: resendMailer({ apiKey: config.EMAIL_API_KEY, from: config.EMAIL_FROM }), siteUrl: config.SITE_URL }
+      : undefined
 });
 
 const server = app.listen(config.PORT, () => {
@@ -32,6 +37,7 @@ const server = app.listen(config.PORT, () => {
   console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
   console.log(config.ADMIN_PASSWORD ? 'Адмінка: увімкнена' : 'Адмінка: не налаштована (/api/admin вимкнено)');
   console.log(config.ADMIN_TOKEN_SECRET ? 'Акаунти: увімкнені' : 'Акаунти: вимкнені (немає ADMIN_TOKEN_SECRET)');
+  console.log(config.EMAIL_API_KEY ? 'Відновлення пароля: листи через Resend' : 'Відновлення пароля: вимкнене (немає EMAIL_API_KEY, EMAIL_FROM, SITE_URL)');
 });
 
 async function shutdown(signal: string) {

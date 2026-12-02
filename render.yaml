@@ -36,6 +36,13 @@ services:
         sync: false
       - key: ADMIN_TOKEN_SECRET
         generateValue: true
+      # Відновлення пароля через email (Resend): усі три разом або жодної — без них функція вимкнена (503)
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: SITE_URL
+        sync: false
       # Neon через пулер з'єднань не тримає advisory lock, і `prisma migrate deploy` чекав його до таймауту.
       # Міграції запускає лише один процес під час старту, тож блокування не потрібне.
       - key: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK

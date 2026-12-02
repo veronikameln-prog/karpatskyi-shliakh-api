@@ -15,6 +15,7 @@ import { createUserAuth, passwordVersion } from './auth/user-auth.js';
 import { meRouter } from './me-routes.js';
 import { HttpError } from './http-error.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
+import type { Mailer } from './notify/mailer.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { idempotency } from './middleware/idempotency.js';
 import { postgresIdempotencyStore } from './middleware/idempotency-store.js';
@@ -45,6 +46,10 @@ export interface AppOptions {
       'memory' (за замовчуванням; у тестах кожен застосунок починає з чистих лімітів) або
       'database' (сервер; переживає перезапуск і спільне для всіх екземплярів) */
   storage?: 'memory' | 'database';
+  /** Відновлення пароля через email: відправник листів і адреса сайту для посилання. Без нього — 503. */
+  passwordReset?: { mailer: Mailer; siteUrl: string };
+  /** Скільки листів «Забули пароль?» можна попросити з однієї IP за годину */
+  resetLimit?: number;
   now?: () => Date;
 }
 
@@ -64,6 +69,8 @@ export function createApp({
   accounts,
   registerLimit = 5,
   storage = 'memory',
+  passwordReset,
+  resetLimit = 5,
   now = () => new Date()
 }: AppOptions) {
   const app = express();
@@ -124,7 +131,13 @@ export function createApp({
     // Як в адмінці: рахуємо лише невдалі входи, щоб не заважати людям, які просто часто заходять
     const accountLoginLimiter = limiter('login:', { windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true }, 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.');
     const saveLimiter = limiter('save:', { windowMs: 15 * 60 * 1000, limit: 60 }, 'Забагато збережень. Зачекай кілька хвилин.');
-    app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter }));
+    // Листи «Забули пароль?» — не більше resetLimit з однієї IP за годину (кожен — справжній лист комусь у скриньку)
+    const resetDeps = passwordReset && {
+      ...passwordReset,
+      requestLimiter: limiter('reset:', { windowMs: 60 * 60 * 1000, limit: resetLimit }, 'Забагато запитів на відновлення пароля. Спробуй за годину.'),
+      confirmLimiter: limiter('reset-confirm:', { windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true }, 'Забагато невдалих спроб. Спробуй через 15 хвилин.')
+    };
+    app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter, passwordReset: resetDeps, now }));
     // Зміна пароля й видалення акаунта теж перевіряють пароль — той самий ліміт невдалих спроб, що й вхід
     const passwordLimiter = limiter('password:', { windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true }, 'Забагато невдалих спроб. Спробуй через 15 хвилин.');
     app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter, passwordLimiter, notifier }));

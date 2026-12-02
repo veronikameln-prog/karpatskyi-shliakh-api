@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { LIMITS } from './domain/planner.js';
 import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UserBlockUpdate, UsersAdminQuery } from './schemas/admin.js';
-import { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from './schemas/auth.js';
+import { ChangePasswordBody, DeleteAccountBody, LoginBody, PasswordResetConfirmBody, PasswordResetRequestBody, ProfileBody, RegisterBody } from './schemas/auth.js';
 import { ReviewsQuery, RoutesQuery } from './schemas/catalog.js';
 import { FeaturedQuery, ReviewBody, RouteReviewsQuery, EditReviewBody } from './schemas/reviews.js';
 import { ContactBody, RenameTripBody, SaveTripBody, TripParams, TripRequestBody } from './schemas/trip.js';
@@ -108,6 +108,8 @@ export function openApiDocument(version: string) {
 
       '/api/auth/register': { post: { tags: ['Акаунт'], summary: 'Реєстрація → токен на 30 днів', requestBody: body(RegisterBody), responses: { '201': ok('{ token, user }'), '409': error('Email уже зареєстровано'), ...common } } },
       '/api/auth/login': { post: { tags: ['Акаунт'], summary: 'Вхід → токен на 30 днів', requestBody: body(LoginBody), responses: { '200': ok('{ token, user }'), '401': error('Неправильний email або пароль'), '403': error('Акаунт заблоковано (ACCOUNT_BLOCKED)'), ...common } } },
+      '/api/auth/password-reset': { post: { tags: ['Акаунт'], summary: 'Забули пароль: лист з одноразовим посиланням на 1 годину. Відповідь однакова, є такий акаунт чи ні', requestBody: body(PasswordResetRequestBody), responses: { '202': ok('{ message }'), '503': error('Пошту не налаштовано на сервері'), ...common } } },
+      '/api/auth/password-reset/confirm': { post: { tags: ['Акаунт'], summary: 'Новий пароль за токеном із листа → { token, user }; старі входи на всіх пристроях скидаються', requestBody: body(PasswordResetConfirmBody), responses: { '200': ok('{ token, user }'), ...common, '400': error('Посилання недійсне, застаріле чи вже використане (INVALID_RESET_TOKEN) або слабкий пароль'), '403': error('Акаунт заблоковано'), '503': error('Пошту не налаштовано на сервері') } } },
       '/api/auth/me': { get: { tags: ['Акаунт'], summary: 'Профіль', security: user, responses: { '200': ok('{ user }'), '401': error('Потрібен вхід') } } },
       '/api/me': { delete: { tags: ['Акаунт'], summary: 'Видалити акаунт (з паролем): походи видаляються, відгуки й заявки лишаються без прив\'язки', security: user, requestBody: body(DeleteAccountBody), responses: { '204': { description: 'Акаунт видалено' }, '400': error('Неправильний пароль'), '401': error('Потрібен вхід'), '429': error('Забагато невдалих спроб') } } },
       '/api/me/profile': { patch: { tags: ['Акаунт'], summary: 'Змінити ім\'я', security: user, requestBody: body(ProfileBody), responses: { '200': ok('{ user }'), '401': error('Потрібен вхід'), ...common } } },

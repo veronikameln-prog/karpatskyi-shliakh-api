@@ -22,6 +22,7 @@ Node.js 22+ · TypeScript · Express 5 · PostgreSQL 17 · Prisma 6 · Zod · He
 | `Plan` | план із конструктора за коротким посиланням `planner.html?plan=…` |
 | `IdempotencyRecord` | збережені відповіді на POST з `Idempotency-Key` (захист від дублів, 24 години) |
 | `RateLimitCounter` | лічильники лімітів запитів (ключ = лімітер + IP, кінець вікна) |
+| `PasswordResetToken` | одноразові посилання «Забули пароль?»: лише sha256-хеш токена, строк дії, позначка використання |
 
 Схема — у [`prisma/schema.prisma`](prisma/schema.prisma), початкові дані — у [`prisma/data/data.json`](prisma/data/data.json).
 
@@ -78,6 +79,8 @@ npm run dev          # http://localhost:3001/api/health
 | POST | `/api/auth/register` | `{ name, email, password }` → `201 { token, user }`; email уже є — `409 EMAIL_TAKEN` |
 | POST | `/api/auth/login` | `{ email, password }` → `{ token, user }`; помилка — `401` без підказки, що саме не так; заблокований акаунт (лише після правильного пароля) — `403 ACCOUNT_BLOCKED` |
 | GET | `/api/auth/me` | профіль за `Authorization: Bearer <токен>` |
+| POST | `/api/auth/password-reset` | «Забули пароль?» `{ email }` → завжди `202 { message }` (не видає, чи є такий акаунт); якщо акаунт є — лист із посиланням `SITE_URL/account.html#reset=<токен>` |
+| POST | `/api/auth/password-reset/confirm` | `{ token, newPassword }` → `{ token, user }`, як після входу; старі входи на всіх пристроях скидаються; недійсне, прострочене чи вже використане посилання — `400 INVALID_RESET_TOKEN`; заблокованому акаунту лист не надсилається, а старе посилання дає `403 ACCOUNT_BLOCKED` |
 | GET | `/api/me/trips` | «Мої походи»: збережені походи, найновіші першими |
 | POST | `/api/me/trips` | зберегти похід з конструктора (`title` необов'язковий); суму рахує сервер; до 50 походів |
 | PATCH | `/api/me/trips/:id` | перейменувати свій похід `{ title }` (до 80 символів, без керівних символів; порожній рядок чи `null` прибирає назву); чужий чи неіснуючий — `404` |
@@ -95,6 +98,12 @@ npm run dev          # http://localhost:3001/api/health
 У токені є відбиток хешу пароля, тож після зміни пароля чи видалення акаунта старі токени недійсні. Токени заблокованого
 акаунта теж перестають діяти одразу (`401`); відгук чи заявка з таким токеном (або з токеном видаленого акаунта)
 приймаються як від гостя, без прив'язки до акаунта. Без `ADMIN_TOKEN_SECRET` акаунти вимкнені (`503`).
+
+**Відновлення пароля.** Лист надсилається через [Resend](https://resend.com) (REST `POST /emails`, без SDK — [`src/notify/mailer.ts`](src/notify/mailer.ts)).
+Токен — 32 випадкові байти, у базі лише його sha256-хеш; посилання діє 1 годину й один раз, новіший лист скасовує попередні.
+Ліміти: 5 запитів листа на годину й 10 невдалих спроб нового пароля за 15 хвилин з однієї адреси. Лист іде у фоні, тож
+відповідь однакова й однаково швидка, є акаунт чи ні. Без `EMAIL_API_KEY`, `EMAIL_FROM` і `SITE_URL` обидві адреси відповідають
+`503 PASSWORD_RESET_DISABLED`, решта API працює. У тестах замість Resend — `memoryMailer()`, що складає листи в масив.
 
 ### Адмінка (`/api/admin`)
 
@@ -172,6 +181,7 @@ npm run dev          # http://localhost:3001/api/health
 1. **Neon** — створити проєкт (регіон Frankfurt) і скопіювати рядок підключення з `?sslmode=require`.
 2. **Render** → New → Blueprint → цей репозиторій. Render прочитає [`render.yaml`](render.yaml) і попросить `DATABASE_URL` — вставити рядок із Neon.
 3. За бажанням — `ADMIN_PASSWORD` (щонайменше 12 символів) і `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` в Environment сервісу. `ADMIN_TOKEN_SECRET` Render генерує сам.
+   Для «Забули пароль?» — усі три: `EMAIL_API_KEY` (ключ Resend `re_…`), `EMAIL_FROM` (напр. `Карпатський шлях <noreply@твій-домен>` на підтвердженому в Resend домені) і `SITE_URL` (`https://karpatskyi-shliakh.netlify.app`).
 4. Під час старту сервер сам застосує міграції й додасть початкові дані (`npm run start:prod`).
 5. Перевірка: `https://<адреса-сервісу>.onrender.com/api/health` → `{"status":"ok","db":"ok"}`.
 

@@ -8,7 +8,7 @@ export const prisma = new PrismaClient();
 /** Очищає всі таблиці (порядок не важливий завдяки CASCADE) і скидає лічильники id */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Review", "SavedTrip", "TripRequest", "ContactMessage", "Plan", "IdempotencyRecord", "RateLimitCounter", "User", "Route", "Region" RESTART IDENTITY CASCADE'
+    'TRUNCATE "PasswordResetToken", "Review", "SavedTrip", "TripRequest", "ContactMessage", "Plan", "IdempotencyRecord", "RateLimitCounter", "User", "Route", "Region" RESTART IDENTITY CASCADE'
   );
 }
 

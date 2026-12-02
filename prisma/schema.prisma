@@ -134,8 +134,25 @@ model User {
   reviews      Review[]
   savedTrips   SavedTrip[]
   tripRequests TripRequest[]
+  passwordResets PasswordResetToken[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+}
+
+/// Одноразове посилання «Забули пароль?» з листа. Сам токен є лише в листі,
+/// у базі — його sha256-хеш, тож витік бази не дає змінити чужий пароль.
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// sha256 від токена, hex
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime
+  /// Коли посилання використали (або воно стало недійсним через новіший лист чи зміну пароля)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Review {
