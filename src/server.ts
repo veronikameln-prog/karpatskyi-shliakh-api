@@ -21,6 +21,8 @@ const app = createApp({
   notifier,
   admin: config.ADMIN_PASSWORD && config.ADMIN_TOKEN_SECRET ? { password: config.ADMIN_PASSWORD, secret: config.ADMIN_TOKEN_SECRET } : undefined,
   adminDemo: config.ADMIN_DEMO,
+  // Idempotency-Key і ліміти запитів — у PostgreSQL, щоб пережити перезапуск (Render засинає)
+  storage: 'database',
   // Той самий кореневий секрет; ключ для токенів користувачів виводиться з нього окремо
   accounts: config.ADMIN_TOKEN_SECRET ? { secret: config.ADMIN_TOKEN_SECRET } : undefined
 });

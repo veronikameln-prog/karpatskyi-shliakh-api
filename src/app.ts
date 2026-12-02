@@ -5,7 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, type Options as RateLimitOptions } from 'express-rate-limit';
 import type { PrismaClient } from '@prisma/client';
 import { apiRouter } from './routes.js';
 import { adminRouter } from './admin-routes.js';
@@ -17,6 +17,8 @@ import { HttpError } from './http-error.js';
 import { silentNotifier, type Notifier } from './notify/notifier.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { idempotency } from './middleware/idempotency.js';
+import { postgresIdempotencyStore } from './middleware/idempotency-store.js';
+import { PostgresRateLimitStore } from './middleware/rate-limit-store.js';
 
 export interface AppOptions {
   prisma: PrismaClient;
@@ -39,6 +41,10 @@ export interface AppOptions {
   accounts?: { secret: string };
   /** Скільки акаунтів можна створити з однієї IP за годину */
   registerLimit?: number;
+  /** Де тримати Idempotency-Key і лічильники лімітів:
+      'memory' (за замовчуванням; у тестах кожен застосунок починає з чистих лімітів) або
+      'database' (сервер; переживає перезапуск і спільне для всіх екземплярів) */
+  storage?: 'memory' | 'database';
   now?: () => Date;
 }
 
@@ -57,9 +63,25 @@ export function createApp({
   adminDemo = true,
   accounts,
   registerLimit = 5,
+  storage = 'memory',
   now = () => new Date()
 }: AppOptions) {
   const app = express();
+  const durable = storage === 'database';
+
+  // Усі лімітери однакові, крім вікна, ліміту й тексту. prefix відрізняє лічильники різних лімітерів у базі.
+  // passOnStoreError: якщо база недоступна, запит пропускається без ліміту (fail-open) — краще тимчасово
+  // без ліміту, ніж увесь API з помилкою 500. Збій пишеться в журнал.
+  type LimiterOptions = Pick<RateLimitOptions, 'windowMs' | 'limit'> & { skipSuccessfulRequests?: boolean };
+  const limiter = (prefix: string, options: LimiterOptions, message: string) =>
+    rateLimit({
+      ...options,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: tooMany(message),
+      passOnStoreError: true,
+      ...(durable ? { store: new PostgresRateLimitStore({ prisma, prefix }) } : {})
+    });
 
   app.set('trust proxy', trustProxy);
   app.disable('x-powered-by');
@@ -71,37 +93,19 @@ export function createApp({
 
   // Повтор того самого POST з тим самим Idempotency-Key повертає першу відповідь, а не створює дубль.
   // Вхід і адмінку не чіпаємо: там у відповідях токени, а дублів не буває.
-  const replayDuplicates = idempotency({ now: () => now().getTime() });
+  const replayDuplicates = idempotency({ now: () => now().getTime(), ...(durable ? { store: postgresIdempotencyStore(prisma) } : {}) });
   app.use((req, res, next) => (/^\/api\/(auth|admin|me\/password)(\/|$)/.test(req.path) ? next() : replayDuplicates(req, res, next)));
 
-  const writeLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: writeLimit,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: tooMany('Забагато заявок. Спробуй за кілька хвилин.')
-  });
+  const writeLimiter = limiter('write:', { windowMs: 15 * 60 * 1000, limit: writeLimit }, 'Забагато заявок. Спробуй за кілька хвилин.');
   // Конструктор перераховує похід при кожній зміні параметрів, тож ліміт щедрий — лише від автоматичних запитів
-  const quoteLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: quoteLimit,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: tooMany('Забагато розрахунків. Зачекай хвилину.')
-  });
+  const quoteLimiter = limiter('quote:', { windowMs: 60 * 1000, limit: quoteLimit }, 'Забагато розрахунків. Зачекай хвилину.');
 
   if (admin) {
-    const loginLimiter = rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: loginLimit,
-      skipSuccessfulRequests: true, // рахуємо лише невдалі спроби — проти підбору пароля
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.')
-    });
+    // skipSuccessfulRequests: рахуємо лише невдалі спроби — проти підбору пароля
+    const loginLimiter = limiter('admin-login:', { windowMs: 15 * 60 * 1000, limit: loginLimit, skipSuccessfulRequests: true }, 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.');
     // Демо-вхід завжди успішний, тож рахуємо всі запити: не більше 30 демо-токенів з однієї IP за 15 хвилин
     const demoLimiter = adminDemo
-      ? rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато спроб. Спробуй за кілька хвилин.') })
+      ? limiter('admin-demo:', { windowMs: 15 * 60 * 1000, limit: 30 }, 'Забагато спроб. Спробуй за кілька хвилин.')
       : undefined;
     app.use('/api/admin', adminRouter({ prisma, auth: createAdminAuth({ ...admin, now }), loginLimiter, demoLimiter }));
   } else {
@@ -116,13 +120,13 @@ export function createApp({
   };
   const userAuth = accounts ? createUserAuth({ secret: accounts.secret, now, isCurrent }) : undefined;
   if (userAuth) {
-    const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: registerLimit, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато реєстрацій. Спробуй за годину.') });
+    const registerLimiter = limiter('register:', { windowMs: 60 * 60 * 1000, limit: registerLimit }, 'Забагато реєстрацій. Спробуй за годину.');
     // Як в адмінці: рахуємо лише невдалі входи, щоб не заважати людям, які просто часто заходять
-    const accountLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб входу. Спробуй через 15 хвилин.') });
-    const saveLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато збережень. Зачекай кілька хвилин.') });
+    const accountLoginLimiter = limiter('login:', { windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true }, 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.');
+    const saveLimiter = limiter('save:', { windowMs: 15 * 60 * 1000, limit: 60 }, 'Забагато збережень. Зачекай кілька хвилин.');
     app.use('/api/auth', authRouter({ prisma, auth: userAuth, registerLimiter, loginLimiter: accountLoginLimiter }));
     // Зміна пароля й видалення акаунта теж перевіряють пароль — той самий ліміт невдалих спроб, що й вхід
-    const passwordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: tooMany('Забагато невдалих спроб. Спробуй через 15 хвилин.') });
+    const passwordLimiter = limiter('password:', { windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true }, 'Забагато невдалих спроб. Спробуй через 15 хвилин.');
     app.use('/api/me', meRouter({ prisma, auth: userAuth, saveLimiter, passwordLimiter, notifier }));
   } else {
     app.use(['/api/auth', '/api/me'], (_req, _res, next) => next(new HttpError(503, 'ACCOUNTS_DISABLED', 'Акаунти тимчасово недоступні.')));

@@ -231,3 +231,31 @@ model Plan {
   views     Int      @default(0)
   createdAt DateTime @default(now())
 }
+
+/// Захист від дублів (заголовок Idempotency-Key): перша відповідь на POST, щоб повтор отримав ту саму.
+/// У базі, а не в пам'яті, — щоб пережити перезапуск сервера (Render засинає й прокидається).
+model IdempotencyRecord {
+  /// sha256(method + адреса + Authorization + ключ) — сам ключ і токен не зберігаємо
+  scope       String    @id @db.VarChar(64)
+  /// sha256 тіла запиту: той самий ключ з іншим тілом — 422
+  fingerprint String    @db.VarChar(64)
+  /// Хто зараз виконує запит (випадковий токен); NULL-статус = «ще виконується»
+  owner       String    @db.VarChar(36)
+  lockedAt    DateTime  @db.Timestamptz(3)
+  status      Int?      @db.SmallInt
+  body        Json?
+  /// Заголовок Location відповіді (POST /api/plans)
+  location    String?   @db.VarChar(200)
+  expiresAt   DateTime  @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+/// Лічильники express-rate-limit: скільки запитів зробив клієнт (ключ = лімітер + IP) у поточному вікні
+model RateLimitCounter {
+  key     String   @id @db.VarChar(200)
+  hits    Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}

@@ -39,7 +39,7 @@ const idempotencyHeader = {
   name: 'Idempotency-Key',
   in: 'header',
   required: false,
-  description: 'Випадковий ключ відправки (8–100 символів). Повтор із тим самим ключем повертає першу відповідь (Idempotent-Replayed: true), а не створює дубль.',
+  description: 'Випадковий ключ відправки (8–100 символів). Повтор із тим самим ключем повертає першу відповідь (Idempotent-Replayed: true), а не створює дубль. Той самий ключ з іншим тілом — 422; поки перший такий запит ще виконується (понад 10 с) — 409 IDEMPOTENCY_REQUEST_IN_PROGRESS.',
   schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,100}$' }
 };
 
