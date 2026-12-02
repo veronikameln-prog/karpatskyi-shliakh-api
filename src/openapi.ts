@@ -9,7 +9,7 @@ import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate
 import { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from './schemas/auth.js';
 import { ReviewsQuery, RoutesQuery } from './schemas/catalog.js';
 import { FeaturedQuery, ReviewBody, RouteReviewsQuery, EditReviewBody } from './schemas/reviews.js';
-import { ContactBody, SaveTripBody, TripParams, TripRequestBody } from './schemas/trip.js';
+import { ContactBody, RenameTripBody, SaveTripBody, TripParams, TripRequestBody } from './schemas/trip.js';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -116,7 +116,10 @@ export function openApiDocument(version: string) {
         get: { tags: ['Акаунт'], summary: '«Мої походи»', security: user, responses: { '200': ok('{ items, limit }'), '401': error('Потрібен вхід') } },
         post: { tags: ['Акаунт'], summary: 'Зберегти похід в акаунт (до 50)', security: user, parameters: [idempotencyHeader], requestBody: body(SaveTripBody), responses: { '201': ok('Збережений похід'), '401': error('Потрібен вхід'), '409': error('Досягнуто ліміту походів'), ...common } }
       },
-      '/api/me/trips/{id}': { delete: { tags: ['Акаунт'], summary: 'Видалити свій похід', security: user, parameters: [idParam('Похід')], responses: { '204': { description: 'Видалено' }, '401': error('Потрібен вхід'), '404': error('Похід не знайдено (зокрема чужий)') } } },
+      '/api/me/trips/{id}': {
+        patch: { tags: ['Акаунт'], summary: 'Перейменувати свій похід (порожня назва чи null прибирає назву)', security: user, parameters: [idParam('Похід')], requestBody: body(RenameTripBody), responses: { '200': ok('Збережений похід з новою назвою'), '400': error('Помилки полів'), '401': error('Потрібен вхід'), '404': error('Похід не знайдено (зокрема чужий)') } },
+        delete: { tags: ['Акаунт'], summary: 'Видалити свій похід', security: user, parameters: [idParam('Похід')], responses: { '204': { description: 'Видалено' }, '401': error('Потрібен вхід'), '404': error('Похід не знайдено (зокрема чужий)') } }
+      },
       '/api/me/reviews': { get: { tags: ['Акаунт'], summary: '«Мої відгуки» зі статусом модерації', security: user, responses: { '200': ok('{ items }'), '401': error('Потрібен вхід') } } },
       '/api/me/reviews/{id}': {
         patch: { tags: ['Акаунт'], summary: 'Змінити свій відгук (оцінка й текст) — він знову йде на перевірку', security: user, parameters: [idParam('Відгук')], requestBody: body(EditReviewBody), responses: { '200': ok('Відгук зі статусом pending'), '400': error('Помилки полів'), '404': error('Відгук не знайдено (зокрема чужий)'), '409': error('Опублікований відгук можна лише видалити') } },

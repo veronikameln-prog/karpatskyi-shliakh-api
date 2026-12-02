@@ -55,8 +55,22 @@ export const ContactBody = z.object({
 });
 export type ContactBody = z.infer<typeof ContactBody>;
 
+/** Назва походу: без пробілів по краях, до 80 символів, без керівних символів (переносів рядка, табуляцій тощо) */
+export const TRIP_TITLE_MAX = 80;
+const tripTitle = z
+  .string({ message: 'Назва має бути текстом.' })
+  .trim()
+  .max(TRIP_TITLE_MAX, `Назва — не довше ${TRIP_TITLE_MAX} символів.`)
+  .regex(/^\P{Cc}*$/u, 'Назва містить недопустимі символи.');
+
 /** Похід, який зберігають в акаунт: ті самі параметри + необов'язкова назва */
 export const SaveTripBody = TripParams.extend({
-  title: z.string().trim().max(80, 'Назва — не довше 80 символів.').optional().transform((value) => value || undefined)
+  title: tripTitle.optional().transform((value) => value || undefined)
 });
 export type SaveTripBody = z.infer<typeof SaveTripBody>;
+
+/** Перейменування збереженого походу: порожня назва (чи null) прибирає назву */
+export const RenameTripBody = z.object({
+  title: tripTitle.nullable().transform((value) => value || null)
+});
+export type RenameTripBody = z.infer<typeof RenameTripBody>;

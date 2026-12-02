@@ -6,8 +6,8 @@ import type { UserAuth } from './auth/user-auth.js';
 import { IdParam } from './schemas/admin.js';
 import { ChangePasswordBody, DeleteAccountBody, ProfileBody } from './schemas/auth.js';
 import { changePassword, deleteAccount, updateProfile } from './services/auth.js';
-import { SaveTripBody } from './schemas/trip.js';
-import { deleteSavedTrip, listSavedTrips, saveTrip } from './services/saved-trips.js';
+import { RenameTripBody, SaveTripBody } from './schemas/trip.js';
+import { deleteSavedTrip, listSavedTrips, renameSavedTrip, saveTrip } from './services/saved-trips.js';
 import { EditReviewBody } from './schemas/reviews.js';
 import { deleteUserReview, editUserReview, listUserReviews } from './services/reviews.js';
 import { notifyInBackground, silentNotifier, type Notifier } from './notify/notifier.js';
@@ -58,6 +58,12 @@ export function meRouter({ prisma, auth, saveLimiter, passwordLimiter, notifier 
 
   router.post('/trips', saveLimiter, async (req, res) => {
     res.status(201).json(await saveTrip(prisma, userId(res), SaveTripBody.parse(req.body)));
+  });
+
+  // Перейменувати свій похід: { title }; порожній рядок чи null прибирає назву
+  router.patch('/trips/:id', async (req, res) => {
+    const id = IdParam.parse(req.params.id);
+    res.json(await renameSavedTrip(prisma, userId(res), id, RenameTripBody.parse(req.body).title));
   });
 
   router.delete('/trips/:id', async (req, res) => {

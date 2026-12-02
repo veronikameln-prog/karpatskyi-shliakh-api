@@ -80,6 +80,55 @@ describe('«Мої походи»: /api/me/trips', () => {
     assert.equal((await request(app).delete('/api/me/trips/abc').set('Authorization', olena.auth)).status, 400);
   });
 
+  it('перейменувати можна лише свій похід; порожня назва прибирає її', async () => {
+    const { body: saved } = await request(app).post('/api/me/trips').set('Authorization', olena.auth).send(trip);
+    const rename = (id: number | string, title: unknown, auth = olena.auth) =>
+      request(app).patch(`/api/me/trips/${id}`).set('Authorization', auth).send({ title });
+
+    assert.equal((await request(app).patch(`/api/me/trips/${saved.id}`).send({ title: 'x' })).status, 401);
+
+    const res = await rename(saved.id, '  Чорногора з друзями  ');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['cache-control'], 'no-store');
+    assert.equal(res.body.title, 'Чорногора з друзями');
+    assert.equal(res.body.id, saved.id);
+    assert.equal(res.body.total, saved.total);
+    assert.deepEqual(res.body.input, saved.input);
+
+    assert.equal((await rename(saved.id, '   ')).body.title, null);
+    await rename(saved.id, 'знову');
+    assert.equal((await rename(saved.id, null)).body.title, null);
+    assert.equal((await prisma.savedTrip.findUniqueOrThrow({ where: { id: saved.id } })).title, null);
+
+    const foreign = await rename(saved.id, 'тарасів', taras.auth);
+    assert.equal(foreign.status, 404);
+    assert.equal(foreign.body.error.message, 'Похід не знайдено.');
+    assert.equal((await rename(saved.id + 1000, 'немає')).status, 404);
+    assert.equal((await rename('abc', 'x')).status, 400);
+    assert.equal((await prisma.savedTrip.findUniqueOrThrow({ where: { id: saved.id } })).title, null);
+  });
+
+  it('назва: до 80 символів, текстом і без керівних символів — інакше 400', async () => {
+    const { body: saved } = await request(app).post('/api/me/trips').set('Authorization', olena.auth).send(trip);
+    const rename = (body: object) => request(app).patch(`/api/me/trips/${saved.id}`).set('Authorization', olena.auth).send(body);
+
+    assert.equal((await rename({ title: 'я'.repeat(80) })).status, 200);
+    const long = await rename({ title: 'я'.repeat(81) });
+    assert.equal(long.status, 400);
+    assert.equal(long.body.error.fields.title, 'Назва — не довше 80 символів.');
+    for (const title of ['рядок\nдругий', 'таб\tтут', 'нуль\u0000']) {
+      const bad = await rename({ title });
+      assert.equal(bad.status, 400, JSON.stringify(title));
+      assert.equal(bad.body.error.fields.title, 'Назва містить недопустимі символи.');
+    }
+    assert.equal((await rename({ title: 42 })).body.error.fields.title, 'Назва має бути текстом.');
+    assert.equal((await rename({})).body.error.fields.title, 'Назва має бути текстом.');
+
+    const post = await request(app).post('/api/me/trips').set('Authorization', olena.auth).send({ ...trip, title: 'a\u0007b' });
+    assert.equal(post.status, 400);
+    assert.equal(post.body.error.fields.title, 'Назва містить недопустимі символи.');
+  });
+
   it(`більше ${SAVED_TRIPS_LIMIT} походів — 409 TRIP_LIMIT`, async () => {
     await prisma.savedTrip.createMany({
       data: Array.from({ length: SAVED_TRIPS_LIMIT }, () => ({ userId: olena.id, days: 1, people: 1, difficulty: 'EASY' as const, stay: 'TENT' as const, total: 100 }))

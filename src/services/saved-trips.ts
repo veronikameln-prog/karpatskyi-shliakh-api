@@ -77,3 +77,10 @@ export async function deleteSavedTrip(prisma: PrismaClient, userId: number, id: 
   const { count } = await prisma.savedTrip.deleteMany({ where: { id, userId } });
   if (!count) throw notFound('Похід не знайдено.');
 }
+
+export async function renameSavedTrip(prisma: PrismaClient, userId: number, id: number, title: string | null) {
+  // updateMany з userId: чужий похід поводиться так само, як неіснуючий
+  const { count } = await prisma.savedTrip.updateMany({ where: { id, userId }, data: { title } });
+  if (!count) throw notFound('Похід не знайдено.');
+  return toSavedTripJson(await prisma.savedTrip.findUniqueOrThrow({ where: { id } }));
+}
