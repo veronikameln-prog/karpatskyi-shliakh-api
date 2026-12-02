@@ -28,8 +28,11 @@ export interface TokenClaims {
 
 export interface UserAuth {
   issueToken(userId: number, passwordHash: string): { token: string; expiresAt: Date };
-  /** id користувача з дійсного токена або null (без перевірки бази — для необов'язкового входу) */
-  userIdOf(token: string): number | null;
+  /**
+   * id користувача з дійсного й актуального токена або null — для необов'язкового входу.
+   * Перевіряє базу так само, як requireUser: токен видаленого чи заблокованого акаунта дає null.
+   */
+  userIdOf(token: string): Promise<number | null>;
   /** Middleware: пропускає лише з дійсним і актуальним токеном; id кладе в res.locals.userId */
   requireUser: RequestHandler;
 }
@@ -68,7 +71,12 @@ export function createUserAuth({ secret, ttlMs = 30 * 24 * 60 * 60 * 1000, now =
       return { token: `${payload}.${sign(payload)}`, expiresAt };
     },
 
-    userIdOf: (token) => claimsOf(token)?.userId ?? null,
+    async userIdOf(token) {
+      const claims = claimsOf(token);
+      if (claims === null) return null;
+      if (isCurrent && !(await isCurrent(claims.userId, claims.passwordVersion))) return null;
+      return claims.userId;
+    },
 
     async requireUser(req, res, next) {
       const [scheme, token] = (req.headers.authorization ?? '').split(' ');

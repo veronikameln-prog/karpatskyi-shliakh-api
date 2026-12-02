@@ -6,10 +6,12 @@ import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { unauthorized, type AdminAuth } from './auth/admin-auth.js';
 import { HttpError } from './http-error.js';
-import { IdParam, LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UsersAdminQuery } from './schemas/admin.js';
+import { IdParam, LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UserBlockUpdate, UsersAdminQuery } from './schemas/admin.js';
 import {
   adminSummary,
   deleteReview,
+  deleteUser,
+  setUserBlocked,
   listContactMessages,
   listReviewsAdmin,
   listTripRequests,
@@ -88,12 +90,24 @@ export function adminRouter({ prisma, auth, loginLimiter, demoLimiter }: AdminRo
     res.json(await updateTripRequestStatus(prisma, IdParam.parse(req.params.id), status));
   });
 
-  // ---------- Повідомлення з форми ----------
-  // Акаунти користувачів: лише перегляд (без паролів); у демо-режимі імена й email знеособлено
+  // ---------- Акаунти користувачів ----------
+  // Список без паролів; у демо-режимі імена й email знеособлено, а блокувати й видаляти не можна
   router.get('/users', async (req, res) => {
     const page = await listUsers(prisma, UsersAdminQuery.parse(req.query));
     res.json(isDemo(res.locals) ? { ...page, items: page.items.map(maskUser) } : page);
   });
+
+  router.patch('/users/:id', auth.forbidDemo, async (req, res) => {
+    const { blocked } = UserBlockUpdate.parse(req.body);
+    res.json(await setUserBlocked(prisma, IdParam.parse(req.params.id), blocked));
+  });
+
+  router.delete('/users/:id', auth.forbidDemo, async (req, res) => {
+    await deleteUser(prisma, IdParam.parse(req.params.id));
+    res.status(204).end();
+  });
+
+  // ---------- Повідомлення з форми ----------
 
   router.get('/messages', async (req, res) => {
     const page = await listContactMessages(prisma, RequestsAdminQuery.parse(req.query));

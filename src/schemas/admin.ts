@@ -29,8 +29,14 @@ export const RequestsAdminQuery = z.object({
 
 export const UsersAdminQuery = z.object({
   q: z.string().trim().max(100, 'Пошук — до 100 символів.').optional().transform((value) => value || undefined),
+  /** true — лише заблоковані, false — лише активні; без параметра — усі */
+  blocked: z.enum(['true', 'false'], { error: 'blocked: true або false.' }).optional().transform((value) => (value === undefined ? undefined : value === 'true')),
   page,
   pageSize
+});
+
+export const UserBlockUpdate = z.object({
+  blocked: z.boolean({ error: 'blocked: true або false.' })
 });
 
 export const ReviewStatusUpdate = z.object({

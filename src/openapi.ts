@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { LIMITS } from './domain/planner.js';
-import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UsersAdminQuery } from './schemas/admin.js';
+import { LoginInput, RequestStatusUpdate, RequestsAdminQuery, ReviewStatusUpdate, ReviewsAdminQuery, UserBlockUpdate, UsersAdminQuery } from './schemas/admin.js';
 import { ChangePasswordBody, DeleteAccountBody, LoginBody, ProfileBody, RegisterBody } from './schemas/auth.js';
 import { ReviewsQuery, RoutesQuery } from './schemas/catalog.js';
 import { FeaturedQuery, ReviewBody, RouteReviewsQuery, EditReviewBody } from './schemas/reviews.js';
@@ -107,7 +107,7 @@ export function openApiDocument(version: string) {
       '/api/contact': { post: { tags: ['Зв\'язок'], summary: 'Повідомлення з форми «Напиши нам»', parameters: [idempotencyHeader], requestBody: body(ContactBody), responses: { '201': ok('Повідомлення прийнято'), ...common } } },
 
       '/api/auth/register': { post: { tags: ['Акаунт'], summary: 'Реєстрація → токен на 30 днів', requestBody: body(RegisterBody), responses: { '201': ok('{ token, user }'), '409': error('Email уже зареєстровано'), ...common } } },
-      '/api/auth/login': { post: { tags: ['Акаунт'], summary: 'Вхід → токен на 30 днів', requestBody: body(LoginBody), responses: { '200': ok('{ token, user }'), '401': error('Неправильний email або пароль'), ...common } } },
+      '/api/auth/login': { post: { tags: ['Акаунт'], summary: 'Вхід → токен на 30 днів', requestBody: body(LoginBody), responses: { '200': ok('{ token, user }'), '401': error('Неправильний email або пароль'), '403': error('Акаунт заблоковано (ACCOUNT_BLOCKED)'), ...common } } },
       '/api/auth/me': { get: { tags: ['Акаунт'], summary: 'Профіль', security: user, responses: { '200': ok('{ user }'), '401': error('Потрібен вхід') } } },
       '/api/me': { delete: { tags: ['Акаунт'], summary: 'Видалити акаунт (з паролем): походи видаляються, відгуки й заявки лишаються без прив\'язки', security: user, requestBody: body(DeleteAccountBody), responses: { '204': { description: 'Акаунт видалено' }, '400': error('Неправильний пароль'), '401': error('Потрібен вхід'), '429': error('Забагато невдалих спроб') } } },
       '/api/me/profile': { patch: { tags: ['Акаунт'], summary: 'Змінити ім\'я', security: user, requestBody: body(ProfileBody), responses: { '200': ok('{ user }'), '401': error('Потрібен вхід'), ...common } } },
@@ -133,7 +133,11 @@ export function openApiDocument(version: string) {
       },
       '/api/admin/requests': { get: { tags: ['Адмінка'], summary: 'Заявки на похід', security: adminOnly, parameters: queryParams(RequestsAdminQuery), responses: { '200': ok('Сторінка заявок'), '401': error('Потрібен вхід') } } },
       '/api/admin/requests/{id}': { patch: { tags: ['Адмінка'], summary: 'Змінити статус заявки', security: adminOnly, parameters: [idParam('Заявка')], requestBody: body(RequestStatusUpdate), responses: { '200': ok('Заявка'), '403': error('Демо-режим'), '404': error('Заявки немає') } } },
-      '/api/admin/users': { get: { tags: ['Адмінка'], summary: 'Акаунти користувачів з кількістю походів, відгуків і заявок (без паролів)', security: adminOnly, parameters: queryParams(UsersAdminQuery), responses: { '200': ok('Сторінка користувачів'), '401': error('Потрібен вхід') } } },
+      '/api/admin/users': { get: { tags: ['Адмінка'], summary: 'Акаунти користувачів з кількістю походів, відгуків і заявок і позначкою blocked (без паролів)', security: adminOnly, parameters: queryParams(UsersAdminQuery), responses: { '200': ok('Сторінка користувачів'), '401': error('Потрібен вхід') } } },
+      '/api/admin/users/{id}': {
+        patch: { tags: ['Адмінка'], summary: 'Заблокувати чи розблокувати акаунт: заблокований не може увійти, його токени одразу перестають діяти', security: adminOnly, parameters: [idParam('Користувач')], requestBody: body(UserBlockUpdate), responses: { '200': ok('Користувач'), '400': error('Помилки полів'), '403': error('Демо-режим'), '404': error('Користувача немає') } },
+        delete: { tags: ['Адмінка'], summary: 'Видалити акаунт: походи видаляються, відгуки й заявки лишаються без прив\'язки', security: adminOnly, parameters: [idParam('Користувач')], responses: { '204': { description: 'Видалено' }, '403': error('Демо-режим'), '404': error('Користувача немає') } }
+      },
       '/api/admin/messages': { get: { tags: ['Адмінка'], summary: 'Повідомлення з форми', security: adminOnly, parameters: queryParams(RequestsAdminQuery), responses: { '200': ok('Сторінка повідомлень'), '401': error('Потрібен вхід') } } },
       '/api/admin/messages/{id}': { patch: { tags: ['Адмінка'], summary: 'Змінити статус повідомлення', security: adminOnly, parameters: [idParam('Повідомлення')], requestBody: body(RequestStatusUpdate), responses: { '200': ok('Повідомлення'), '403': error('Демо-режим'), '404': error('Повідомлення немає') } } }
     },

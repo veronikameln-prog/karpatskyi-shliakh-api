@@ -24,8 +24,8 @@ export interface ApiDeps {
   writeLimiter: RequestHandler;
   /** Сповіщення про нові відгуки, заявки й повідомлення */
   notifier: Notifier;
-  /** Хто надсилає (необов'язково): id користувача з токена акаунта або null */
-  userIdOf?: (token: string) => number | null;
+  /** Хто надсилає (необов'язково): id користувача з дійсного токена акаунта або null */
+  userIdOf?: (token: string) => Promise<number | null>;
 }
 
 /** Каталог змінюється рідко: браузер і CDN можуть тримати відповідь хвилину, а ще 5 хвилин — віддавати стару, поки оновлюють */
@@ -36,10 +36,11 @@ const cacheCatalog: RequestHandler = (_req, res, next) => {
 
 export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userIdOf }: ApiDeps): Router {
   const router = Router();
-  /** Вхід тут необов'язковий: дійсний токен акаунта — запам'ятовуємо автора; немає чи недійсний — заявка від гостя */
-  const optionalUserId = (req: { headers: { authorization?: string } }) => {
+  /** Вхід тут необов'язковий: дійсний токен акаунта — запам'ятовуємо автора; немає, недійсний,
+      акаунт видалено чи заблоковано — відгук чи заявка від гостя (без прив'язки до акаунта) */
+  const optionalUserId = async (req: { headers: { authorization?: string } }) => {
     const [scheme, token] = (req.headers.authorization ?? '').split(' ');
-    return scheme === 'Bearer' && token && userIdOf ? (userIdOf(token) ?? undefined) : undefined;
+    return scheme === 'Bearer' && token && userIdOf ? ((await userIdOf(token)) ?? undefined) : undefined;
   };
   // Надсилаємо у фоні: збій Telegram не ламає збереження, лише пишеться в лог
   const notifyFor = (req: { log?: { error: (obj: object, msg: string) => void } }) => (html: string) =>
@@ -93,7 +94,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userId
 
   // Новий відгук — на премодерацію (202: прийнято, але ще не опубліковано)
   router.post('/routes/:id/reviews', writeLimiter, async (req, res) => {
-    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body), notifyFor(req), optionalUserId(req)));
+    res.status(202).json(await createReview(prisma, SlugParam.parse(req.params.id), ReviewBody.parse(req.body), notifyFor(req), await optionalUserId(req)));
   });
 
   // Найкращі відгуки для головної сторінки
@@ -108,7 +109,7 @@ export function apiRouter({ prisma, quoteLimiter, writeLimiter, notifier, userId
 
   // Заявка на похід із конструктора
   router.post('/trips/requests', writeLimiter, async (req, res) => {
-    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body), notifyFor(req), optionalUserId(req)));
+    res.status(201).json(await createTripRequest(prisma, TripRequestBody.parse(req.body), notifyFor(req), await optionalUserId(req)));
   });
 
   // Зберегти план із конструктора й отримати коротке посилання

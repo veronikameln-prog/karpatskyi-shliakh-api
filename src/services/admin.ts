@@ -164,18 +164,41 @@ export const adminUserDto = (user: User & { _count: { savedTrips: number; review
   name: user.name,
   email: user.email,
   createdAt: user.createdAt.toISOString(),
+  blocked: user.blockedAt !== null,
+  blockedAt: user.blockedAt?.toISOString() ?? null,
   trips: user._count.savedTrips,
   reviews: user._count.reviews,
   requests: user._count.tripRequests
 });
 export type AdminUserDto = ReturnType<typeof adminUserDto>;
 
-/** Список акаунтів (без хешів паролів), найновіші першими; пошук за ім'ям чи email */
-export async function listUsers(prisma: PrismaClient, { q, page, pageSize }: { q?: string; page: number; pageSize: number }) {
-  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { email: { contains: q, mode: 'insensitive' as const } }] } : {};
+/** Список акаунтів (без хешів паролів), найновіші першими; пошук за ім'ям чи email, фільтр за блокуванням */
+export async function listUsers(prisma: PrismaClient, { q, blocked, page, pageSize }: { q?: string; blocked?: boolean; page: number; pageSize: number }) {
+  const where: Prisma.UserWhereInput = {
+    ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }] } : {}),
+    ...(blocked === undefined ? {} : { blockedAt: blocked ? { not: null } : null })
+  };
   const [items, total] = await prisma.$transaction([
     prisma.user.findMany({ where, include: userWithCounts, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize }),
     prisma.user.count({ where })
   ]);
   return { items: items.map(adminUserDto), ...pageMeta(page, pageSize, total) };
+}
+
+const noSuchUser = 'Такого користувача немає.';
+
+/** Блокування: людина не може увійти, а її чинні токени перестають діяти (див. isCurrent у app.ts).
+    Повторне блокування не змінює дату першого. */
+export async function setUserBlocked(prisma: PrismaClient, id: number, blocked: boolean) {
+  const user = await prisma.user.findUnique({ where: { id }, select: { blockedAt: true } });
+  if (!user) throw notFound(noSuchUser);
+  const blockedAt = blocked ? (user.blockedAt ?? new Date()) : null;
+  const updated = await orNotFound(prisma.user.update({ where: { id }, data: { blockedAt }, include: userWithCounts }), noSuchUser);
+  return adminUserDto(updated);
+}
+
+/** Як видалення акаунта самим користувачем: збережені походи зникають (каскад),
+    відгуки й заявки лишаються без прив'язки до акаунта (userId → null) */
+export async function deleteUser(prisma: PrismaClient, id: number) {
+  await orNotFound(prisma.user.delete({ where: { id } }), noSuchUser);
 }

@@ -17,6 +17,8 @@ export const userDto = (user: User) => ({
 const emailTaken = () =>
   new HttpError(409, 'EMAIL_TAKEN', 'Цей email уже зареєстровано.', { email: 'Цей email уже зареєстровано. Спробуй увійти.' });
 
+export const accountBlocked = () => new HttpError(403, 'ACCOUNT_BLOCKED', 'Акаунт заблоковано. Напиши нам, якщо це помилка.');
+
 const session = (auth: UserAuth, user: User) => ({ ...auth.issueToken(user.id, user.passwordHash), user: userDto(user) });
 
 export async function register(prisma: PrismaClient, auth: UserAuth, body: RegisterBody) {
@@ -37,6 +39,8 @@ export async function login(prisma: PrismaClient, auth: UserAuth, body: LoginBod
   // Перевіряємо пароль навіть для неіснуючого email — час відповіді однаковий, акаунти не перебрати
   const valid = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
   if (!user || !valid) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Неправильний email або пароль.');
+  // Про блокування кажемо лише після правильного пароля — інакше так можна перевіряти чужі email
+  if (user.blockedAt) throw accountBlocked();
   return session(auth, user);
 }
 

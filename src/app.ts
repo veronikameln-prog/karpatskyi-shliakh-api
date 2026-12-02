@@ -108,10 +108,11 @@ export function createApp({
     app.use('/api/admin', (_req, _res, next) => next(new HttpError(503, 'ADMIN_DISABLED', 'Адмінку не налаштовано на сервері.')));
   }
 
-  // Токен дійсний, лише поки користувач існує і пароль не змінювали (зміна пароля виходить з інших пристроїв)
+  // Токен дійсний, лише поки користувач існує, не заблокований і пароль не змінювали
+  // (зміна пароля виходить з інших пристроїв, блокування — з усіх одразу)
   const isCurrent = async (userId: number, version: string) => {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
-    return user !== null && passwordVersion(user.passwordHash) === version;
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, blockedAt: true } });
+    return user !== null && user.blockedAt === null && passwordVersion(user.passwordHash) === version;
   };
   const userAuth = accounts ? createUserAuth({ secret: accounts.secret, now, isCurrent }) : undefined;
   if (userAuth) {

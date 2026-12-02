@@ -129,6 +129,8 @@ model User {
   name         String        @db.VarChar(50)
   passwordHash String        @db.VarChar(255)
   role         Role          @default(USER)
+  /// Коли адмін заблокував акаунт; null — не заблоковано. Заблокований не може увійти, його токени не діють
+  blockedAt    DateTime?
   reviews      Review[]
   savedTrips   SavedTrip[]
   tripRequests TripRequest[]
