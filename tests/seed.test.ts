@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { prisma, resetDb } from './helpers.js';
 import { loadSeedData, seed } from '../src/db/seed.js';
 
@@ -47,5 +48,22 @@ describe('seed із data.json', () => {
     assert.equal(await prisma.route.count(), data.routes.length);
     assert.equal(await prisma.review.count(), data.reviews.length);
     assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'hoverla' } })).popularity, 1);
+  });
+
+  it('міграція координат виправляє стару точку, але не чіпає змінену вручну', async () => {
+    const sql = await readFile(new URL('../prisma/migrations/20261226200000_fix_route_coords/migration.sql', import.meta.url), 'utf8');
+    await prisma.route.update({ where: { id: 'borzhava-traverse' }, data: { peakLat: 48.6519, peakLng: 23.3081, peakName: 'Великий Верх' } });
+    await prisma.route.update({ where: { id: 'khomiak' }, data: { peakLat: 48.4028, peakLng: 24.4617, endLat: 48.398, endLng: 24.497 } });
+    await prisma.route.update({ where: { id: 'stii' }, data: { peakLat: 48.5, peakLng: 23.5 } });
+    await prisma.$executeRawUnsafe(sql);
+
+    const { routes } = await loadSeedData();
+    for (const id of ['borzhava-traverse', 'khomiak']) {
+      const row = await prisma.route.findUniqueOrThrow({ where: { id } });
+      const { coords } = routes.find((r) => r.id === id)!;
+      assert.deepEqual([row.peakLat, row.peakLng, row.peakName, row.endLat, row.endLng], [...coords.peak, coords.peakName, ...coords.end!]);
+    }
+    const stii = await prisma.route.findUniqueOrThrow({ where: { id: 'stii' } });
+    assert.deepEqual([stii.peakLat, stii.peakLng], [48.5, 23.5]);
   });
 });
