@@ -38,6 +38,12 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
+  // Інші помилки самого запиту (зіпсована адреса на кшталт /%E0, невідоме кодування) — не збій сервера
+  if (err?.status >= 400 && err?.status < 500) {
+    res.status(err.status).json({ error: { code: 'BAD_REQUEST', message: 'Неправильний запит.' } });
+    return;
+  }
+
   req.log?.error({ err }, 'Непередбачена помилка');
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Щось пішло не так. Спробуй пізніше.' } });
 };

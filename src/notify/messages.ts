@@ -48,6 +48,10 @@ export function tripRequestMessage(request: TripRequest, regionName: string | nu
   ]);
 }
 
+export function adminLockoutMessage(ip: string | undefined): string {
+  return join(['🔒 <b>Хтось підбирає пароль адмінки</b>', line('IP', ip), 'Вхід із цієї адреси закрито на 15 хвилин. Якщо це не ти — перевір, чи надійний пароль.']);
+}
+
 export function contactMessage(message: ContactMessage): string {
   return join([
     `📩 <b>Повідомлення з сайту</b> · #${message.id}`,

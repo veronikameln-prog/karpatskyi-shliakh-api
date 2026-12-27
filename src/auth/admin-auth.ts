@@ -1,5 +1,5 @@
 /* Вхід в адмінку: один адміністратор, пароль — у змінній середовища ADMIN_PASSWORD.
-   Після входу сервер видає токен «payload.підпис» (HMAC-SHA256 секретом ADMIN_TOKEN_SECRET),
+   Після входу сервер видає токен «payload.підпис» (HMAC-SHA256, ключ — з ADMIN_TOKEN_SECRET і пароля),
    який браузер надсилає в заголовку Authorization: Bearer <токен>.
    Без бази сесій: перевірити токен = перерахувати підпис і глянути на термін дії.
 
@@ -59,7 +59,9 @@ export function createAdminAuth({
   now = () => new Date()
 }: AdminAuthOptions): AdminAuth {
   const passwordHash = sha256(password);
-  const sign = (payload: string) => createHmac('sha256', secret).update(payload).digest('base64url');
+  // Пароль — частина ключа: новий ADMIN_PASSWORD одразу скидає всі старі входи в адмінку
+  const key = createHmac('sha256', secret).update('karpatskyi-shliakh:admin-tokens').update(passwordHash).digest();
+  const sign = (payload: string) => createHmac('sha256', key).update(payload).digest('base64url');
 
   function roleOf(token: string): AdminRole | null {
     const [payload, signature, extra] = token.split('.');
