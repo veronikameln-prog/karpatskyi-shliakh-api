@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { prisma, resetDb } from './helpers.js';
 import { loadSeedData, seed } from '../src/db/seed.js';
 
@@ -30,7 +31,7 @@ describe('seed із data.json', () => {
 
   it('траверс зберігає кінцеву точку', async () => {
     const traverse = await prisma.route.findUniqueOrThrow({ where: { id: 'chornohora-traverse' } });
-    assert.deepEqual([traverse.endLat, traverse.endLng, traverse.endName], [48.0469, 24.6278, 'Піп Іван']);
+    assert.deepEqual([traverse.endLat, traverse.endLng, traverse.endName], [48.0994, 24.6863, 'Дземброня']);
   });
 
   it('регіони зберігають порядок і сезон', async () => {
@@ -47,5 +48,55 @@ describe('seed із data.json', () => {
     assert.equal(await prisma.route.count(), data.routes.length);
     assert.equal(await prisma.review.count(), data.reviews.length);
     assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'hoverla' } })).popularity, 1);
+  });
+
+  it('міграція координат виправляє стару точку, але не чіпає змінену вручну', async () => {
+    const sql = await readFile(new URL('../prisma/migrations/20261226200000_fix_route_coords/migration.sql', import.meta.url), 'utf8');
+    await prisma.route.update({ where: { id: 'borzhava-traverse' }, data: { peakLat: 48.6519, peakLng: 23.3081, peakName: 'Великий Верх' } });
+    await prisma.route.update({ where: { id: 'khomiak' }, data: { peakLat: 48.4028, peakLng: 24.4617, endLat: 48.398, endLng: 24.497 } });
+    await prisma.route.update({ where: { id: 'stii' }, data: { peakLat: 48.5, peakLng: 23.5 } });
+    await prisma.$executeRawUnsafe(sql);
+
+    const { routes } = await loadSeedData();
+    for (const id of ['borzhava-traverse', 'khomiak']) {
+      const row = await prisma.route.findUniqueOrThrow({ where: { id } });
+      const { coords } = routes.find((r) => r.id === id)!;
+      assert.deepEqual([row.peakLat, row.peakLng, row.peakName, row.endLat, row.endLng], [...coords.peak, coords.peakName, ...coords.end!]);
+    }
+    const stii = await prisma.route.findUniqueOrThrow({ where: { id: 'stii' } });
+    assert.deepEqual([stii.peakLat, stii.peakLng], [48.5, 23.5]);
+  });
+
+  it('міграція повних відстаней доводить старий рядок до data.json, але не чіпає змінений вручну', async () => {
+    const sql = await readFile(new URL('../prisma/migrations/20261227090000_full_route_distances/migration.sql', import.meta.url), 'utf8');
+    const { routes } = await loadSeedData();
+    await prisma.route.update({ where: { id: 'chornohora-traverse' }, data: { distanceKm: 40, gainM: 2100, days: 3, endLat: 48.0469, endLng: 24.6278, endName: 'Піп Іван' } });
+    await prisma.route.update({ where: { id: 'gereshaska' }, data: { distanceKm: 16, gainM: 900, days: 1, endLat: null, endLng: null, endName: null } });
+    await prisma.route.update({
+      where: { id: 'kamianka' },
+      data: { distanceKm: 4, gainM: 150, description: "Коротка лісова прогулянка до каскадного водоспаду в Сколівських Бескидах. Підійде для першого знайомства з горами.", highlights: ['каскадний водоспад', 'тінистий ліс', 'до двох годин у дорозі'] }
+    });
+    await prisma.route.update({ where: { id: 'parashka' }, data: { distanceKm: 15, gainM: 700, days: 1 } });
+    for (const statement of sql.split(/;\s*$/m).filter((part) => part.trim())) await prisma.$executeRawUnsafe(statement);
+
+    for (const id of ['chornohora-traverse', 'gereshaska', 'kamianka']) {
+      const row = await prisma.route.findUniqueOrThrow({ where: { id } });
+      const route = routes.find((r) => r.id === id)!;
+      assert.deepEqual(
+        [row.distanceKm, row.gainM, row.days, row.description, row.highlights, row.endLat, row.endLng, row.endName],
+        [route.distanceKm, route.gainM, route.days, route.description, route.highlights, route.coords.end?.[0] ?? null, route.coords.end?.[1] ?? null, route.coords.endName ?? null]
+      );
+    }
+    assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'parashka' } })).distanceKm, 15);
+  });
+
+  it('міграція складності піднімає довгі маршрути до «Середній», але не чіпає змінений вручну', async () => {
+    const sql = await readFile(new URL('../prisma/migrations/20261227120000_medium_long_routes/migration.sql', import.meta.url), 'utf8');
+    await prisma.route.update({ where: { id: 'stii' }, data: { difficulty: 'EASY' } });
+    await prisma.route.update({ where: { id: 'parashka' }, data: { difficulty: 'HARD' } });
+    await prisma.$executeRawUnsafe(sql);
+
+    assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'stii' } })).difficulty, 'MEDIUM');
+    assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'parashka' } })).difficulty, 'HARD');
   });
 });
