@@ -333,8 +333,8 @@
       "region": "chornohora",
       "difficulty": "hard",
       "days": 2,
-      "distanceKm": 22,
-      "gainM": 1300,
+      "distanceKm": 20,
+      "gainM": 1450,
       "peakM": 2028,
       "start": "Дземброня",
       "popularity": 90,
@@ -347,8 +347,8 @@
       "image": "assets/img/photos/route-pip-ivan.jpg",
       "coords": {
         "start": [
-          48.077,
-          24.659
+          48.0994,
+          24.6863
         ],
         "peak": [
           48.0469,
@@ -364,12 +364,12 @@
       "region": "chornohora",
       "difficulty": "hard",
       "days": 3,
-      "distanceKm": 40,
-      "gainM": 2100,
+      "distanceKm": 55,
+      "gainM": 2750,
       "peakM": 2061,
       "start": "Лазещина",
       "popularity": 80,
-      "description": "Класичний перехід головним хребтом: Петрос, Говерла, Туркул, Піп Іван. Три дні над лісом, ночівлі біля озер Несамовите й Бребенескул.",
+      "description": "Класичний перехід головним хребтом: Петрос, Говерла, Туркул, Піп Іван і спуск у Дземброню. Три дні над лісом, ночівлі біля озер Несамовите й Бребенескул.",
       "highlights": [
         "шість двотисячників",
         "озера Несамовите й Бребенескул",
@@ -387,10 +387,10 @@
         ],
         "peakName": "Говерла",
         "end": [
-          48.0469,
-          24.6278
+          48.0994,
+          24.6863
         ],
-        "endName": "Піп Іван"
+        "endName": "Дземброня"
       },
       "hero": "assets/img/photos/route-chornohora-traverse-hero.webp"
     },
@@ -398,14 +398,14 @@
       "id": "khomiak",
       "name": "Хом'як і Синяк",
       "region": "gorgany",
-      "difficulty": "easy",
-      "days": 1,
-      "distanceKm": 10,
-      "gainM": 750,
+      "difficulty": "medium",
+      "days": 2,
+      "distanceKm": 23,
+      "gainM": 1450,
       "peakM": 1665,
       "start": "Поляниця",
       "popularity": 85,
-      "description": "Дві сусідні вершини Горган за один день. Ліс, кам'яні розсипи й широкий краєвид на Чорногору. Гарний перший маршрут на вихідні.",
+      "description": "Дві сусідні вершини Горган за два дні. Ліс, кам'яні розсипи й широкий краєвид на Чорногору. Гарний маршрут на вихідні.",
       "highlights": [
         "кам'яні розсипи Горган",
         "вид на Чорногору",
@@ -436,8 +436,8 @@
       "region": "gorgany",
       "difficulty": "medium",
       "days": 2,
-      "distanceKm": 24,
-      "gainM": 1300,
+      "distanceKm": 38,
+      "gainM": 1200,
       "peakM": 1836,
       "start": "Осмолода",
       "popularity": 70,
@@ -450,8 +450,8 @@
       "image": "assets/img/photos/route-syvulia.webp",
       "coords": {
         "start": [
-          48.666,
-          24.036
+          48.6505,
+          24.0193
         ],
         "peak": [
           48.5486,
@@ -466,13 +466,13 @@
       "name": "Озеро Герешаска",
       "region": "svydovets",
       "difficulty": "medium",
-      "days": 1,
-      "distanceKm": 16,
-      "gainM": 900,
+      "days": 2,
+      "distanceKm": 23,
+      "gainM": 1050,
       "peakM": 1881,
       "start": "Драгобрат",
       "popularity": 75,
-      "description": "Льодовикове озеро під Близницею. Від Драгобрату стежка йде полониною на вершину Близниці, а звідти — спуск до тихого карового озера.",
+      "description": "Льодовикове озеро на хребті Свидовець. Від Драгобрату стежка йде полониною на вершину Близниці, а далі хребтом до тихого карового озера під горою Догяска.",
       "highlights": [
         "льодовикове озеро",
         "вершина Близниця",
@@ -488,7 +488,12 @@
           48.2217,
           24.2331
         ],
-        "peakName": "Близниця"
+        "peakName": "Близниця",
+        "end": [
+          48.27,
+          24.165
+        ],
+        "endName": "Озеро Герешаска"
       },
       "hero": "assets/img/photos/route-gereshaska-hero.webp"
     },
@@ -496,10 +501,10 @@
       "id": "stii",
       "name": "Гора Стій",
       "region": "borzhava",
-      "difficulty": "easy",
-      "days": 1,
-      "distanceKm": 14,
-      "gainM": 900,
+      "difficulty": "medium",
+      "days": 2,
+      "distanceKm": 28,
+      "gainM": 1350,
       "peakM": 1681,
       "start": "Пилипець",
       "popularity": 78,
@@ -527,10 +532,10 @@
       "id": "parashka",
       "name": "Гора Парашка",
       "region": "beskydy",
-      "difficulty": "easy",
-      "days": 1,
-      "distanceKm": 14,
-      "gainM": 700,
+      "difficulty": "medium",
+      "days": 2,
+      "distanceKm": 26,
+      "gainM": 1000,
       "peakM": 1268,
       "start": "Сколе",
       "popularity": 72,
@@ -560,12 +565,12 @@
       "region": "gorgany",
       "difficulty": "easy",
       "days": 1,
-      "distanceKm": 4,
-      "gainM": 100,
+      "distanceKm": 13,
+      "gainM": 450,
       "peakM": 989,
       "start": "Синевирська Поляна",
       "popularity": 95,
-      "description": "«Морське око» Карпат. Коротка прогулянка навколо найбільшого гірського озера України — підходить для родин із дітьми.",
+      "description": "«Морське око» Карпат. Прогулянка із Синевирської Поляни до найбільшого гірського озера України й навколо нього. З дітьми можна під'їхати ближче: біля озера є стоянка.",
       "highlights": [
         "найбільше гірське озеро України",
         "родинна прогулянка",
@@ -591,8 +596,8 @@
       "region": "svydovets",
       "difficulty": "hard",
       "days": 3,
-      "distanceKm": 40,
-      "gainM": 1900,
+      "distanceKm": 54,
+      "gainM": 1950,
       "peakM": 1881,
       "start": "Ясіня",
       "popularity": 60,
@@ -627,8 +632,8 @@
       "region": "borzhava",
       "difficulty": "medium",
       "days": 2,
-      "distanceKm": 20,
-      "gainM": 1100,
+      "distanceKm": 31,
+      "gainM": 1600,
       "peakM": 1681,
       "start": "Воловець",
       "popularity": 65,
@@ -663,16 +668,16 @@
       "region": "beskydy",
       "difficulty": "easy",
       "days": 1,
-      "distanceKm": 4,
-      "gainM": 150,
+      "distanceKm": 13,
+      "gainM": 400,
       "peakM": 550,
       "start": "Сколе",
       "popularity": 68,
-      "description": "Коротка лісова прогулянка до каскадного водоспаду в Сколівських Бескидах. Підійде для першого знайомства з горами.",
+      "description": "Лісова прогулянка зі Сколе до каскадного водоспаду в Сколівських Бескидах. Підійде для першого знайомства з горами. Можна під'їхати й ближче: біля водоспаду є стоянка.",
       "highlights": [
         "каскадний водоспад",
         "тінистий ліс",
-        "до двох годин у дорозі"
+        "жовте маркування майже всю дорогу"
       ],
       "image": "assets/img/photos/route-kamianka.webp",
       "coords": {
