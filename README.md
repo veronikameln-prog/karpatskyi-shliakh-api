@@ -176,6 +176,15 @@ npm run dev          # http://localhost:3001/api/health
 У тестах за замовчуванням `storage: 'memory'` — кожен тестовий застосунок починає з чистих лімітів;
 поведінку з базою перевіряє [`tests/durable-storage.test.ts`](tests/durable-storage.test.ts).
 
+## Захист
+
+- **Ліміти за справжньою IP.** Застосунок стоїть за Cloudflare і Render, тож IP береться з `X-Forwarded-For` з урахуванням
+  довірених проксі ([`src/trusted-proxies.ts`](src/trusted-proxies.ts), вмикає `TRUST_PROXY=1`).
+- **Журнал.** Невдалі входи, заборонені дії й перевищені ліміти — рядки з `"event":"security"` (Render → Logs, пошук `security`).
+  Якщо хтось підбирає пароль адмінки, у Telegram приходить сповіщення.
+- **Вхід в адмінку.** Новий `ADMIN_PASSWORD` одразу скидає всі старі входи.
+- Кожен захист перевіряє [`tests/security.test.ts`](tests/security.test.ts).
+
 ## Деплой (Render + Neon)
 
 1. **Neon** — створити проєкт (регіон Frankfurt) і скопіювати рядок підключення з `?sslmode=require`.

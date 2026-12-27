@@ -18,7 +18,7 @@ services:
         value: "24"
       - key: NODE_ENV
         value: production
-      # Render стоїть перед застосунком як один проксі — щоб ліміт запитів бачив справжні IP
+      # Застосунок стоїть за Cloudflare і Render — щоб ліміт запитів бачив справжні IP (src/trusted-proxies.ts)
       - key: TRUST_PROXY
         value: "1"
       - key: CORS_ORIGINS

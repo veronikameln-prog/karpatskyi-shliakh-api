@@ -11,8 +11,11 @@ const EnvSchema = z.object({
     .string()
     .default('http://localhost:5173')
     .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean)),
-  /** Скільки проксі стоїть перед сервером (Render — 1), щоб ліміти запитів бачили справжню IP-адресу */
-  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** 1 — сервер стоїть за Render і Cloudflare: справжню IP беремо з X-Forwarded-For (див. trusted-proxies.ts) */
+  TRUST_PROXY: z
+    .enum(['0', '1'])
+    .default('0')
+    .transform((value) => value === '1'),
   /** Сповіщення в Telegram: токен бота від @BotFather і id чату. Обидва або жодного. */
   TELEGRAM_BOT_TOKEN: z
     .string()

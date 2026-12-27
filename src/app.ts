@@ -14,7 +14,10 @@ import { authRouter } from './auth-routes.js';
 import { createUserAuth, passwordVersion } from './auth/user-auth.js';
 import { meRouter } from './me-routes.js';
 import { HttpError } from './http-error.js';
-import { silentNotifier, type Notifier } from './notify/notifier.js';
+import { TRUSTED_PROXIES } from './trusted-proxies.js';
+import { securityLog } from './middleware/security-log.js';
+import { notifyInBackground, silentNotifier, type Notifier } from './notify/notifier.js';
+import { adminLockoutMessage } from './notify/messages.js';
 import type { Mailer } from './notify/mailer.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { idempotency } from './middleware/idempotency.js';
@@ -24,7 +27,8 @@ import { PostgresRateLimitStore } from './middleware/rate-limit-store.js';
 export interface AppOptions {
   prisma: PrismaClient;
   corsOrigins: string[];
-  trustProxy?: number;
+  /** Сервер за Render і Cloudflare: IP відвідувача — з X-Forwarded-For */
+  trustProxy?: boolean;
   logging?: boolean;
   /** Скільки заявок і повідомлень дозволено з однієї IP за 15 хвилин */
   writeLimit?: number;
@@ -58,7 +62,7 @@ const tooMany = (message: string) => ({ error: { code: 'TOO_MANY_REQUESTS', mess
 export function createApp({
   prisma,
   corsOrigins,
-  trustProxy = 0,
+  trustProxy = false,
   logging = true,
   writeLimit = 10,
   quoteLimit = 120,
@@ -79,7 +83,7 @@ export function createApp({
   // Усі лімітери однакові, крім вікна, ліміту й тексту. prefix відрізняє лічильники різних лімітерів у базі.
   // passOnStoreError: якщо база недоступна, запит пропускається без ліміту (fail-open) — краще тимчасово
   // без ліміту, ніж увесь API з помилкою 500. Збій пишеться в журнал.
-  type LimiterOptions = Pick<RateLimitOptions, 'windowMs' | 'limit'> & { skipSuccessfulRequests?: boolean };
+  type LimiterOptions = Pick<RateLimitOptions, 'windowMs' | 'limit'> & Partial<Pick<RateLimitOptions, 'skipSuccessfulRequests' | 'handler'>>;
   const limiter = (prefix: string, options: LimiterOptions, message: string) =>
     rateLimit({
       ...options,
@@ -90,10 +94,11 @@ export function createApp({
       ...(durable ? { store: new PostgresRateLimitStore({ prisma, prefix }) } : {})
     });
 
-  app.set('trust proxy', trustProxy);
+  app.set('trust proxy', trustProxy ? TRUSTED_PROXIES : false);
   app.disable('x-powered-by');
 
   if (logging) app.use(pinoHttp({ redact: ['req.headers.cookie', 'req.headers.authorization'] }));
+  app.use(securityLog);
   app.use(helmet());
   app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'Authorization'] }));
   app.use(express.json({ limit: '20kb' }));
@@ -109,7 +114,22 @@ export function createApp({
 
   if (admin) {
     // skipSuccessfulRequests: рахуємо лише невдалі спроби — проти підбору пароля
-    const loginLimiter = limiter('admin-login:', { windowMs: 15 * 60 * 1000, limit: loginLimit, skipSuccessfulRequests: true }, 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.');
+    const loginMessage = 'Забагато невдалих спроб входу. Спробуй через 15 хвилин.';
+    const loginLimiter = limiter(
+      'admin-login:',
+      {
+        windowMs: 15 * 60 * 1000,
+        limit: loginLimit,
+        skipSuccessfulRequests: true,
+        handler: (req, res) => {
+          // Одне сповіщення на блокування, а не на кожен зайвий запит
+          const { used, limit } = (req as unknown as { rateLimit: { used: number; limit: number } }).rateLimit;
+          if (used === limit + 1) notifyInBackground(notifier, adminLockoutMessage(req.ip), req.log ?? console);
+          res.status(429).json(tooMany(loginMessage));
+        }
+      },
+      loginMessage
+    );
     // Демо-вхід завжди успішний, тож рахуємо всі запити: не більше 30 демо-токенів з однієї IP за 15 хвилин
     const demoLimiter = adminDemo
       ? limiter('admin-demo:', { windowMs: 15 * 60 * 1000, limit: 30 }, 'Забагато спроб. Спробуй за кілька хвилин.')
