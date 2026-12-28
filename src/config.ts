@@ -53,7 +53,7 @@ const EnvSchema = z.object({
     .or(z.literal('').transform(() => undefined)),
   SITE_URL: z
     .string()
-    .url('SITE_URL — повна адреса сайту, напр. https://karpatskyi-shliakh.netlify.app')
+    .url('SITE_URL — повна адреса сайту, напр. https://karpatskyi-shliakh.pages.dev')
     .transform((value) => value.replace(/\/+$/, ''))
     .optional()
     .or(z.literal('').transform(() => undefined)),
