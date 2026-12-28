@@ -2,6 +2,7 @@
    Назовні статуси — у нижньому регістрі (pending, in_progress), як їх приймає API. */
 
 import { Prisma, type ContactMessage, type PrismaClient, type RequestStatus, type Review, type ReviewStatus, type TripRequest, type User } from '@prisma/client';
+import { escapeLike } from '../domain/catalog.js';
 import { notFound } from '../http-error.js';
 import { REQUEST_STATUSES, REVIEW_STATUSES, type RequestStatusKey, type ReviewStatusKey } from '../schemas/admin.js';
 
@@ -175,7 +176,7 @@ export type AdminUserDto = ReturnType<typeof adminUserDto>;
 /** Список акаунтів (без хешів паролів), найновіші першими; пошук за ім'ям чи email, фільтр за блокуванням */
 export async function listUsers(prisma: PrismaClient, { q, blocked, page, pageSize }: { q?: string; blocked?: boolean; page: number; pageSize: number }) {
   const where: Prisma.UserWhereInput = {
-    ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }] } : {}),
+    ...(q ? { OR: [{ name: { contains: escapeLike(q), mode: 'insensitive' } }, { email: { contains: escapeLike(q), mode: 'insensitive' } }] } : {}),
     ...(blocked === undefined ? {} : { blockedAt: blocked ? { not: null } : null })
   };
   const [items, total] = await prisma.$transaction([

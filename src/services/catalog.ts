@@ -1,7 +1,7 @@
 /* Каталог: регіони, маршрути (пошук, фільтри, сортування, пагінація) і опубліковані відгуки. */
 
 import { Difficulty, Prisma, ReviewStatus, type PrismaClient } from '@prisma/client';
-import { normalizeSearch } from '../domain/catalog.js';
+import { escapeLike, normalizeSearch } from '../domain/catalog.js';
 import { notFound } from '../http-error.js';
 import type { ReviewsQuery, RoutesQuery } from '../schemas/catalog.js';
 import { toRegionJson, toReviewJson, toRouteJson } from './serializers.js';
@@ -25,7 +25,7 @@ const published = { status: ReviewStatus.PUBLISHED };
 export function routesWhere(query: RoutesQuery): Prisma.RouteWhereInput {
   const q = query.q ? normalizeSearch(query.q) : '';
   return {
-    ...(q && { searchText: { contains: q } }),
+    ...(q && { searchText: { contains: escapeLike(q) } }),
     ...(query.region !== 'all' && { regionId: query.region }),
     ...(query.difficulty !== 'all' && { difficulty: DIFFICULTY[query.difficulty] }),
     ...(query.days === '1' && { days: 1 }),

@@ -6,6 +6,9 @@ import { estimatePerPerson } from './planner.js';
 export const normalizeSearch = (text: string) =>
   text.toLowerCase().replace(/['ʼ’`]/g, '').replace(/\s+/g, ' ').trim();
 
+/** Для contains у Prisma: %, _ і \\ у LIKE — спецсимволи, а людина шукає їх буквально */
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+
 /** Похідні поля маршруту, які зберігаються в базі для фільтрів */
 export function routeDerivedFields(route: { name: string; start: string; days: number }, regionName: string) {
   return {

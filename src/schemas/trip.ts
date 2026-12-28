@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { FIELD_MESSAGES as M, MESSAGE } from '../domain/contact.js';
 import { parseCount, type CountField } from '../domain/planner.js';
-import { consentField, emailField, honeypotField, nameField, optionalPhoneField, phoneField } from './fields.js';
+import { cleanText, consentField, emailField, honeypotField, nameField, optionalPhoneField, phoneField } from './fields.js';
 
 /** Кількість днів/людей: приймає і число, і рядок з поля форми; повідомлення — ті самі, що на сайті */
 const count = (field: CountField) =>
@@ -34,7 +34,7 @@ export const TripRequestBody = TripParams.extend({
   name: nameField,
   email: emailField,
   phone: optionalPhoneField,
-  comment: z.string().trim().max(MESSAGE.max, M.messageLong).optional().transform((value) => value || undefined),
+  comment: z.string().transform(cleanText).pipe(z.string().max(MESSAGE.max, M.messageLong)).optional().transform((value) => value || undefined),
   consent: consentField,
   website: honeypotField
 });
@@ -46,10 +46,8 @@ export const ContactBody = z.object({
   phone: phoneField,
   message: z
     .string({ message: M.messageEmpty })
-    .trim()
-    .min(1, M.messageEmpty)
-    .min(MESSAGE.min, M.messageShort)
-    .max(MESSAGE.max, M.messageLong),
+    .transform(cleanText)
+    .pipe(z.string().min(1, M.messageEmpty).min(MESSAGE.min, M.messageShort).max(MESSAGE.max, M.messageLong)),
   consent: consentField,
   website: honeypotField
 });

@@ -47,5 +47,5 @@ export const RequestStatusUpdate = z.object({
   status: z.enum(REQUEST_STATUSES, { error: 'Статус: new, in_progress, done або cancelled.' })
 });
 
-/** id у шляху: /reviews/42 */
-export const IdParam = z.coerce.number({ error: 'Невірний id.' }).int('Невірний id.').positive('Невірний id.');
+/** id у шляху: /reviews/42; не більший за найбільше число в стовпці id (INT у Postgres) */
+export const IdParam = z.coerce.number({ error: 'Невірний id.' }).int('Невірний id.').positive('Невірний id.').max(2_147_483_647, 'Невірний id.');

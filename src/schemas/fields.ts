@@ -5,6 +5,14 @@ import { FIELD_MESSAGES as M, PATTERNS } from '../domain/contact.js';
 
 const text = (empty: string) => z.string({ message: empty }).trim();
 
+/** Лишає переноси рядків, але прибирає керівні символи й зайві порожні рядки */
+export const cleanText = (value: string) =>
+  value
+    .normalize('NFC')
+    .replace(/[^\P{Cc}\n\t]/gu, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
 export const nameField = text(M.nameEmpty)
   .min(1, M.nameEmpty)
   .min(2, M.nameShort)
