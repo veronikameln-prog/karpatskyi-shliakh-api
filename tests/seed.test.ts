@@ -90,6 +90,25 @@ describe('seed із data.json', () => {
     assert.equal((await prisma.route.findUniqueOrThrow({ where: { id: 'parashka' } })).distanceKm, 15);
   });
 
+  it('міграції описів і «Як дістатися» доводять старі рядки до data.json, але не чіпають змінений вручну', async () => {
+    const { routes } = await loadSeedData();
+    const fresh = (id: string) => routes.find((r) => r.id === id)!;
+    await prisma.route.update({ where: { id: 'hoverla' }, data: { description: fresh('hoverla').description.replace('повз Малу Говерлу', 'хребтом Козьмещик') } });
+    await prisma.route.update({ where: { id: 'borzhava-traverse' }, data: { access: [], description: fresh('borzhava-traverse').description.replace('Стій, Ґимба', 'Гимба, Стій') } });
+    await prisma.route.updateMany({ where: { id: { in: ['syvulia', 'chornohora-traverse'] } }, data: { access: [] } });
+    await prisma.route.update({ where: { id: 'synevyr' }, data: { access: ['Свій текст'] } });
+    for (const name of ['20261229000000_hoverla_description', '20261229001000_route_access']) {
+      const sql = await readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8');
+      for (const statement of sql.split(/;\s*$/m).filter((part) => part.trim())) await prisma.$executeRawUnsafe(statement);
+    }
+
+    for (const id of ['hoverla', 'borzhava-traverse', 'syvulia', 'chornohora-traverse']) {
+      const row = await prisma.route.findUniqueOrThrow({ where: { id } });
+      assert.deepEqual([row.description, row.access], [fresh(id).description, fresh(id).access], id);
+    }
+    assert.deepEqual((await prisma.route.findUniqueOrThrow({ where: { id: 'synevyr' } })).access, ['Свій текст']);
+  });
+
   it('міграція складності піднімає довгі маршрути до «Середній», але не чіпає змінений вручну', async () => {
     const sql = await readFile(new URL('../prisma/migrations/20261227120000_medium_long_routes/migration.sql', import.meta.url), 'utf8');
     await prisma.route.update({ where: { id: 'stii' }, data: { difficulty: 'EASY' } });
