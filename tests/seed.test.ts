@@ -68,7 +68,8 @@ describe('seed із data.json', () => {
   });
 
   it('міграція повних відстаней доводить старий рядок до data.json, але не чіпає змінений вручну', async () => {
-    const sql = await readFile(new URL('../prisma/migrations/20261227090000_full_route_distances/migration.sql', import.meta.url), 'utf8');
+    const files = ['20261227090000_full_route_distances', '20261229002000_route_gain'];
+    const sql = (await Promise.all(files.map((name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8')))).join('\n');
     const { routes } = await loadSeedData();
     await prisma.route.update({ where: { id: 'chornohora-traverse' }, data: { distanceKm: 40, gainM: 2100, days: 3, endLat: 48.0469, endLng: 24.6278, endName: 'Піп Іван' } });
     await prisma.route.update({ where: { id: 'gereshaska' }, data: { distanceKm: 16, gainM: 900, days: 1, endLat: null, endLng: null, endName: null } });
