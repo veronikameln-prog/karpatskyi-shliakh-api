@@ -3,8 +3,8 @@
 
 import { Prisma, type ContactMessage, type PrismaClient, type RequestStatus, type Review, type ReviewStatus, type TripRequest, type User } from '@prisma/client';
 import { escapeLike } from '../domain/catalog.js';
-import { notFound } from '../http-error.js';
-import { REQUEST_STATUSES, REVIEW_STATUSES, type RequestStatusKey, type ReviewStatusKey } from '../schemas/admin.js';
+import { conflict, notFound } from '../http-error.js';
+import { REQUEST_STATUSES, REVIEW_STATUSES, type RequestStatusKey, type ReviewStatusKey, type ReviewStatusUpdate } from '../schemas/admin.js';
 
 const lower = (value: string) => value.toLowerCase();
 const reviewToDb = (status: ReviewStatusKey) => status.toUpperCase() as ReviewStatus;
@@ -62,21 +62,30 @@ export async function listReviewsAdmin(prisma: PrismaClient, { status, page, pag
   return { items: items.map(reviewDto), ...pageMeta(page, pageSize, total), counts: countsFrom(REVIEW_STATUSES, grouped as never) };
 }
 
-/** Схвалення ставить дату публікації (з неї рахується порядок на сайті); відхилення чи повернення — прибирає */
-export async function updateReviewStatus(prisma: PrismaClient, id: number, status: ReviewStatusKey) {
-  const review = await orNotFound(
-    prisma.review.update({
-      where: { id },
-      data: { status: reviewToDb(status), publishedAt: status === 'published' ? new Date() : null },
+const noSuchReview = 'Такого відгуку немає.';
+
+/** Схвалення ставить дату публікації (з неї рахується порядок на сайті); відхилення чи повернення — прибирає.
+    Повторне схвалення дату не змінює: інакше старий відгук стрибнув би на початок списку. */
+export async function updateReviewStatus(prisma: PrismaClient, id: number, { status, seen }: ReviewStatusUpdate) {
+  const current = await prisma.review.findUnique({ where: { id }, select: { publishedAt: true } });
+  if (!current) throw notFound(noSuchReview);
+  try {
+    const review = await prisma.review.update({
+      // seen в умові самого UPDATE: правка автора не проскочить між перевіркою і публікацією
+      where: { id, ...(seen && { rating: seen.rating, text: seen.text }) },
+      data: { status: reviewToDb(status), publishedAt: status === 'published' ? (current.publishedAt ?? new Date()) : null },
       include: { route: { select: { name: true } } }
-    }),
-    'Такого відгуку немає.'
-  );
-  return reviewDto(review);
+    });
+    return reviewDto(review);
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')) throw error;
+    if (await prisma.review.count({ where: { id } })) throw conflict('REVIEW_CHANGED', 'Автор щойно змінив цей відгук. Прочитай нову версію.');
+    throw notFound(noSuchReview);
+  }
 }
 
 export async function deleteReview(prisma: PrismaClient, id: number) {
-  await orNotFound(prisma.review.delete({ where: { id } }), 'Такого відгуку немає.');
+  await orNotFound(prisma.review.delete({ where: { id } }), noSuchReview);
 }
 
 // ---------- Заявки на похід ----------

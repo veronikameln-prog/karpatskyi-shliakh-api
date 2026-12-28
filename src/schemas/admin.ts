@@ -40,8 +40,11 @@ export const UserBlockUpdate = z.object({
 });
 
 export const ReviewStatusUpdate = z.object({
-  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' })
+  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' }),
+  /** Що саме бачив модератор: якщо автор тим часом змінив відгук — 409, а не публікація непрочитаного */
+  seen: z.object({ rating: z.number().int(), text: z.string().max(1000) }).optional()
 });
+export type ReviewStatusUpdate = z.infer<typeof ReviewStatusUpdate>;
 
 export const RequestStatusUpdate = z.object({
   status: z.enum(REQUEST_STATUSES, { error: 'Статус: new, in_progress, done або cancelled.' })

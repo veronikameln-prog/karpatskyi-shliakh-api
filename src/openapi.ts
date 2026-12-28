@@ -133,7 +133,7 @@ export function openApiDocument(version: string) {
       '/api/admin/summary': { get: { tags: ['Адмінка'], summary: 'Скільки чекає уваги', security: adminOnly, responses: { '200': ok('Лічильники'), '401': error('Потрібен вхід') } } },
       '/api/admin/reviews': { get: { tags: ['Адмінка'], summary: 'Відгуки для модерації', security: adminOnly, parameters: queryParams(ReviewsAdminQuery), responses: { '200': ok('Сторінка відгуків'), '401': error('Потрібен вхід') } } },
       '/api/admin/reviews/{id}': {
-        patch: { tags: ['Адмінка'], summary: 'Схвалити чи відхилити відгук', security: adminOnly, parameters: [idParam('Відгук')], requestBody: body(ReviewStatusUpdate), responses: { '200': ok('Відгук'), '403': error('Демо-режим'), '404': error('Відгуку немає') } },
+        patch: { tags: ['Адмінка'], summary: 'Схвалити чи відхилити відгук', security: adminOnly, parameters: [idParam('Відгук')], requestBody: body(ReviewStatusUpdate), responses: { '200': ok('Відгук'), '403': error('Демо-режим'), '404': error('Відгуку немає'), '409': error('Автор змінив відгук після того, як його відкрив модератор') } },
         delete: { tags: ['Адмінка'], summary: 'Видалити відгук', security: adminOnly, parameters: [idParam('Відгук')], responses: { '204': { description: 'Видалено' }, '403': error('Демо-режим'), '404': error('Відгуку немає') } }
       },
       '/api/admin/requests': { get: { tags: ['Адмінка'], summary: 'Заявки на похід', security: adminOnly, parameters: queryParams(RequestsAdminQuery), responses: { '200': ok('Сторінка заявок'), '401': error('Потрібен вхід') } } },

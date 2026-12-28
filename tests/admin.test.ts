@@ -97,6 +97,24 @@ describe('модерація відгуків', () => {
     assert.equal(site.body.items[0].id, created.body.id, 'схвалений відгук — першим на сайті');
   });
 
+  it('автор змінив відгук, поки його читали, — 409 і нічого не публікується; повторне схвалення не змінює дату', async () => {
+    const { body } = await request(app).post('/api/routes/hoverla/reviews').send(review);
+    const path = `/api/admin/reviews/${body.id}`;
+    const seen = { rating: review.rating, text: review.text };
+    const newText = 'Зовсім інший текст, якого модератор ще не бачив.';
+    await prisma.review.update({ where: { id: body.id }, data: { text: newText } });
+
+    const stale = await request(app).patch(path).set(auth()).send({ status: 'published', seen });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.error.code, 'REVIEW_CHANGED');
+    assert.equal((await prisma.review.findUniqueOrThrow({ where: { id: body.id } })).status, 'PENDING');
+
+    const first = await request(app).patch(path).set(auth()).send({ status: 'published', seen: { ...seen, text: newText } });
+    assert.equal(first.status, 200);
+    const again = await request(app).patch(path).set(auth()).send({ status: 'published' });
+    assert.equal(again.body.publishedAt, first.body.publishedAt);
+  });
+
   it('відхилений відгук на сайт не потрапляє; видалення — 204, повторне — 404', async () => {
     const { body } = await request(app).post('/api/routes/hoverla/reviews').send(review);
     await request(app).patch(`/api/admin/reviews/${body.id}`).set(auth()).send({ status: 'rejected' });

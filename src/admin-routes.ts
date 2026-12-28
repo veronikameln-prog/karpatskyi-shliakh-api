@@ -70,8 +70,8 @@ export function adminRouter({ prisma, auth, loginLimiter, demoLimiter }: AdminRo
   });
 
   router.patch('/reviews/:id', auth.forbidDemo, async (req, res) => {
-    const { status } = ReviewStatusUpdate.parse(req.body);
-    res.json(await updateReviewStatus(prisma, IdParam.parse(req.params.id), status));
+    const update = ReviewStatusUpdate.parse(req.body);
+    res.json(await updateReviewStatus(prisma, IdParam.parse(req.params.id), update));
   });
 
   router.delete('/reviews/:id', auth.forbidDemo, async (req, res) => {
