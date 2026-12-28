@@ -7,7 +7,7 @@
    (лише перегляд, персональні дані знеособлено — див. services/demo-mask.ts).
    Роль записана в підписаний payload, тож підробити її без секрету неможливо.
 
-   Чому не cookie: сайт (netlify.app) і API (onrender.com) — різні домени, а браузери
+   Чому не cookie: сайт (pages.dev) і API (onrender.com) — різні домени, а браузери
    дедалі частіше блокують сторонні cookie. Токен у заголовку працює всюди. */
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';

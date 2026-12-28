@@ -1,6 +1,6 @@
 # Карпатський шлях — API
 
-REST API для туристичної платформи [«Карпатський шлях»](https://karpatskyi-shliakh.netlify.app): маршрути й регіони Карпат, відгуки, збережені походи й заявки.
+REST API для туристичної платформи [«Карпатський шлях»](https://karpatskyi-shliakh.pages.dev): маршрути й регіони Карпат, відгуки, збережені походи й заявки.
 
 > Статус: каталог, відгуки з премодерацією, конструктор походу, заявки, форма зв'язку, плани за посиланням, адмінка зі сповіщеннями в Telegram, акаунти («Мої походи», «Мої відгуки»), захист від дублів і опис API (OpenAPI).
 
@@ -190,7 +190,7 @@ npm run dev          # http://localhost:3001/api/health
 1. **Neon** — створити проєкт (регіон Frankfurt) і скопіювати рядок підключення з `?sslmode=require`.
 2. **Render** → New → Blueprint → цей репозиторій. Render прочитає [`render.yaml`](render.yaml) і попросить `DATABASE_URL` — вставити рядок із Neon.
 3. За бажанням — `ADMIN_PASSWORD` (щонайменше 12 символів) і `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` в Environment сервісу. `ADMIN_TOKEN_SECRET` Render генерує сам.
-   Для «Забули пароль?» — усі три: `EMAIL_API_KEY` (ключ Resend `re_…`), `EMAIL_FROM` (напр. `Карпатський шлях <noreply@твій-домен>` на підтвердженому в Resend домені) і `SITE_URL` (`https://karpatskyi-shliakh.netlify.app`).
+   Для «Забули пароль?» — усі три: `EMAIL_API_KEY` (ключ Resend `re_…`), `EMAIL_FROM` (напр. `Карпатський шлях <noreply@твій-домен>` на підтвердженому в Resend домені) і `SITE_URL` (`https://karpatskyi-shliakh.pages.dev`).
 4. Під час старту сервер сам застосує міграції й додасть початкові дані (`npm run start:prod`).
 5. Перевірка: `https://<адреса-сервісу>.onrender.com/api/health` → `{"status":"ok","db":"ok"}`.
 
