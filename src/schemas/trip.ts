@@ -61,8 +61,9 @@ const tripTitle = z
   .max(TRIP_TITLE_MAX, `Назва — не довше ${TRIP_TITLE_MAX} символів.`)
   .regex(/^\P{Cc}*$/u, 'Назва містить недопустимі символи.');
 
-/** Похід, який зберігають в акаунт: ті самі параметри + необов'язкова назва */
+/** Похід, який зберігають в акаунт: ті самі параметри + необов'язкові назва й обраний маршрут */
 export const SaveTripBody = TripParams.extend({
+  route: z.string().regex(/^[a-z0-9-]{1,60}$/, 'Неправильний ідентифікатор').optional(),
   title: tripTitle.optional().transform((value) => value || undefined)
 });
 export type SaveTripBody = z.infer<typeof SaveTripBody>;

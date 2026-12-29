@@ -32,7 +32,8 @@ const app = createApp({
       : undefined
 });
 
-const server = app.listen(config.PORT, () => {
+const server = app.listen(config.PORT, (error) => {
+  if (error) throw error; // порт зайнято: інакше сервер написав би, що працює
   console.log(`Карпатський шлях API: http://localhost:${config.PORT}/api/health`);
   console.log(notifier === silentNotifier ? 'Telegram: не налаштовано (сповіщення вимкнені)' : 'Telegram: сповіщення увімкнені');
   console.log(config.ADMIN_PASSWORD ? 'Адмінка: увімкнена' : 'Адмінка: не налаштована (/api/admin вимкнено)');

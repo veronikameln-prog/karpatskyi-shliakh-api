@@ -20,6 +20,7 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
 };
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+  res.set('Cache-Control', 'no-store'); // каталог дозволяє кеш ще до запиту в базу — помилка туди потрапити не має
   if (err instanceof ZodError) {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Перевір поля форми.', fields: zodToFields(err) } });
     return;

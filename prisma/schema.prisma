@@ -180,7 +180,7 @@ model SavedTrip {
   title      String?    @db.VarChar(80)
   /// null — «будь-який регіон»
   regionId   String?    @db.VarChar(40)
-  /// Маршрут, з якого користувач прийшов у конструктор (необов'язково)
+  /// Маршрут, обраний у конструкторі (необов'язково)
   routeId    String?    @db.VarChar(60)
   route      Route?     @relation(fields: [routeId], references: [id], onDelete: SetNull)
   days       Int        @db.SmallInt

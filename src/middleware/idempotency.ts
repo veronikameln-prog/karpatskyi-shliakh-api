@@ -208,9 +208,10 @@ export function idempotency({
     };
 
     res.on('close', () => {
-      // Збої сервера (5xx) і ліміти (429) не запам'ятовуємо: повтор має шанс пройти.
+      // Запам'ятовуємо лише успіх. Помилка нічого не створила, тож повтор (людина звільнила місце, минув ліміт,
+      // сервер ожив) має виконатися наново, а не дістати стару відмову.
       // Обірване з'єднання з готовою відповіддю запам'ятовуємо — саме тоді повтор і прийде.
-      const keep = response !== undefined && response.status < 500 && response.status !== 429;
+      const keep = response !== undefined && response.status < 400;
       const done = keep ? store.complete(scope, owner, response!) : store.release(scope, owner);
       withTimeout(done, storeTimeoutMs).catch(onStoreError);
     });
