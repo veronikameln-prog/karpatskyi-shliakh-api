@@ -1,5 +1,5 @@
-/* Логіка конструктора походу — перенесена з сайту (src/js/planner-calc.js) з тими самими цінами,
-   повідомленнями й попередженнями. Сервер рахує сам і не приймає суму з браузера на віру.
+/* Розрахунок вартості походу для /trips/quote, /trips/requests і /plans. Сайт цін уже не показує (його конструктор
+   складає план походу), але заявки в адмінці й давні посилання на плани спираються на цей розрахунок.
    Чисті функції без бази й HTTP — їх перевіряють модульні тести. */
 
 export type DifficultyKey = 'easy' | 'medium' | 'hard';
@@ -7,7 +7,7 @@ export type StayKey = 'tent' | 'hut' | 'hotel';
 export type Extra = 'guide' | 'rent' | 'transfer';
 export type CountField = 'days' | 'people';
 
-/** Демонстраційні ціни, грн (таблиця «Як ми рахуємо» на planner.html) */
+/** Демонстраційні ціни, грн */
 export const PRICES = {
   foodPerPersonDay: 450,
   stayPerPersonNight: { tent: 0, hut: 400, hotel: 1100 } satisfies Record<StayKey, number>,

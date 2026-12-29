@@ -25,7 +25,8 @@ function toSavedTripJson(trip: SavedTrip) {
     people: trip.people,
     difficulty: DIFFICULTY_OUT[trip.difficulty],
     stay: STAY_OUT[trip.stay],
-    extras
+    extras,
+    ...(trip.routeId && { route: trip.routeId })
   };
   return {
     id: trip.id,
@@ -42,17 +43,20 @@ export async function listSavedTrips(prisma: PrismaClient, userId: number) {
   return { items: trips.map(toSavedTripJson), limit: SAVED_TRIPS_LIMIT };
 }
 
-export async function saveTrip(prisma: PrismaClient, userId: number, params: TripParams & { title?: string }) {
+export async function saveTrip(prisma: PrismaClient, userId: number, params: TripParams & { title?: string; route?: string }) {
   await assertRegion(prisma, params.region);
   if ((await prisma.savedTrip.count({ where: { userId } })) >= SAVED_TRIPS_LIMIT) {
     throw conflict('TRIP_LIMIT', `Можна зберегти до ${SAVED_TRIPS_LIMIT} походів. Видали непотрібні й спробуй ще раз.`);
   }
   const { total } = calculateTrip(params);
+  // Маршруту вже немає в каталозі — похід усе одно зберігаємо, конструктор підбере інший
+  const route = params.route ? await prisma.route.findUnique({ where: { id: params.route }, select: { id: true } }) : null;
   const trip = await prisma.savedTrip
     .create({
       data: {
         userId,
         title: params.title,
+        routeId: route?.id,
         regionId: params.region === 'any' ? null : params.region,
         days: params.days,
         people: params.people,

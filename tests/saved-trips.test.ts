@@ -47,6 +47,14 @@ describe('«Мої походи»: /api/me/trips', () => {
     assert.equal(any.body.input.region, 'any');
   });
 
+  it('пам’ятає обраний маршрут, а невідомий пропускає', async () => {
+    const known = await request(app).post('/api/me/trips').set('Authorization', olena.auth).send({ ...trip, route: 'pip-ivan' });
+    assert.equal(known.body.input.route, 'pip-ivan');
+    const gone = await request(app).post('/api/me/trips').set('Authorization', olena.auth).send({ ...trip, route: 'nema-takoho' });
+    assert.equal(gone.status, 201);
+    assert.equal(gone.body.input.route, undefined);
+  });
+
   it('список — лише свої походи, найновіші першими', async () => {
     await request(app).post('/api/me/trips').set('Authorization', olena.auth).send({ ...trip, title: 'перший' });
     await request(app).post('/api/me/trips').set('Authorization', olena.auth).send({ ...trip, title: 'другий' });

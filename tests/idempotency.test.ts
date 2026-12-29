@@ -66,12 +66,13 @@ for (const storage of ['memory', 'database'] as const) {
       assert.equal(b.headers['idempotent-replayed'], undefined);
     });
 
-    it('помилку валідації теж повторює, а виправлений запит з новим ключем проходить', async () => {
+    it('помилку не запам\'ятовує: повтор із тим самим ключем виконується наново', async () => {
       const bad = await request(app).post('/api/contact').set('Idempotency-Key', 'key-invalid-001').send({ ...message, email: 'olena@' });
       const again = await request(app).post('/api/contact').set('Idempotency-Key', 'key-invalid-001').send({ ...message, email: 'olena@' });
       assert.equal(bad.status, 400);
-      assert.equal(again.headers['idempotent-replayed'], 'true');
-      const fixed = await request(app).post('/api/contact').set('Idempotency-Key', 'key-invalid-002').send(message);
+      assert.equal(again.status, 400);
+      assert.equal(again.headers['idempotent-replayed'], undefined);
+      const fixed = await request(app).post('/api/contact').set('Idempotency-Key', 'key-invalid-001').send(message);
       assert.equal(fixed.status, 201);
     });
 

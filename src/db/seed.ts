@@ -78,6 +78,7 @@ export async function loadSeedData(): Promise<SeedData> {
 
 export async function seed(client: PrismaClient, data?: SeedData) {
   const { regions, routes, reviews } = data ?? (await loadSeedData());
+  const emptyDb = (await client.region.count()) === 0;
 
   for (const [index, r] of regions.entries()) {
     const region = {
@@ -140,8 +141,8 @@ export async function seed(client: PrismaClient, data?: SeedData) {
     await client.route.upsert({ where: { id: route.id }, update: derived, create: route });
   }
 
-  // У відгуків немає природного ключа, тож переносимо їх лише в порожню таблицю
-  if ((await client.review.count()) === 0) {
+  // Демонстраційні відгуки — лише в нову базу: якщо адміністратор видалив усі, перезапуск їх не повертає
+  if (emptyDb) {
     const now = new Date();
     await client.review.createMany({
       data: reviews.map((r) => ({

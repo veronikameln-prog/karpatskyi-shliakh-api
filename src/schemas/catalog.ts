@@ -1,5 +1,4 @@
-/* Перевірка параметрів запитів каталогу. Назви й значення — ті самі, що в адресі каталогу на сайті
-   (routes.html?region=gorgany&difficulty=easy&days=1&budget=3000&sort=days). */
+/* Перевірка параметрів запитів каталогу. Приклад: region=gorgany&difficulty=easy&days=1&budget=3000&sort=days. */
 
 import { z } from 'zod';
 
