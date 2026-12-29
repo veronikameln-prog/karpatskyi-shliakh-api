@@ -100,14 +100,17 @@ async function findOwnReview(prisma: PrismaClient, userId: number, id: number) {
  */
 export async function editUserReview(prisma: PrismaClient, userId: number, id: number, body: EditReviewBody, notify: Notify = () => {}) {
   const review = await findOwnReview(prisma, userId, id);
-  if (review.status === ReviewStatus.PUBLISHED) {
+  // Умова в самому UPDATE: якщо модератор схвалив відгук цієї ж миті, правка не зніме його із сайту
+  const { count } = await prisma.review.updateMany({
+    where: { id, userId, status: { not: ReviewStatus.PUBLISHED } },
+    data: { rating: body.rating, text: body.text, status: ReviewStatus.PENDING }
+  });
+  if (!count) {
+    await findOwnReview(prisma, userId, id);
     throw conflict('REVIEW_PUBLISHED', 'Опублікований відгук змінити не можна — його можна лише видалити й написати новий.');
   }
-  const updated = await prisma.review.update({
-    where: { id },
-    data: { rating: body.rating, text: body.text, status: ReviewStatus.PENDING },
-    include: withRouteName
-  });
+  const updated = await prisma.review.findUnique({ where: { id }, include: withRouteName });
+  if (!updated) throw notFound('Відгук не знайдено.');
   if (review.status === ReviewStatus.REJECTED) notify(reviewMessage(updated, updated.route.name, 'Відхилений відгук змінено — знову на модерацію'));
   return userReviewJson(updated);
 }

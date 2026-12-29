@@ -101,6 +101,8 @@ export function createApp({
   app.use(securityLog);
   app.use(helmet());
   app.use(cors({ origin: corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'Authorization'] }));
+  // Postgres не приймає нульовий символ і відповів би помилкою 500 (у текстах форм його прибирає cleanText)
+  app.use((req, _res, next) => next(req.url.includes('%00') ? new HttpError(400, 'BAD_REQUEST', 'Неправильний запит.') : undefined));
   app.use(express.json({ limit: '20kb' }));
 
   // Повтор того самого POST з тим самим Idempotency-Key повертає першу відповідь, а не створює дубль.

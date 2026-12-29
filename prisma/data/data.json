@@ -273,11 +273,11 @@
       "difficulty": "medium",
       "days": 1,
       "distanceKm": 8,
-      "gainM": 760,
+      "gainM": 800,
       "peakM": 2061,
       "start": "Заросляк (1300 м)",
       "popularity": 100,
-      "description": "Найпопулярніший шлях на найвищу вершину України. Стежка від бази «Заросляк» веде лісом, далі хребтом Козьмещик і крутим трав'янистим схилом до вершини. Маршрут добре маркований, але підйом відчутний.",
+      "description": "Найпопулярніший шлях на найвищу вершину України. Стежка від бази «Заросляк» веде лісом, далі повз Малу Говерлу і крутим трав'янистим схилом до вершини. Маршрут добре маркований, але підйом відчутний.",
       "highlights": [
         "найвища вершина України",
         "панорама Чорногірського хребта",
@@ -334,7 +334,7 @@
       "difficulty": "hard",
       "days": 2,
       "distanceKm": 20,
-      "gainM": 1450,
+      "gainM": 1500,
       "peakM": 2028,
       "start": "Дземброня",
       "popularity": 90,
@@ -365,7 +365,7 @@
       "difficulty": "hard",
       "days": 3,
       "distanceKm": 55,
-      "gainM": 2750,
+      "gainM": 3000,
       "peakM": 2061,
       "start": "Лазещина",
       "popularity": 80,
@@ -376,6 +376,11 @@
         "ночівлі на хребті"
       ],
       "image": "assets/img/photos/route-chornohora-traverse.webp",
+      "access": [
+        "Потяг до Лазещини",
+        "Пішки від станції до початку стежки",
+        "Вхід до Карпатського НПП, екозбір"
+      ],
       "coords": {
         "start": [
           48.268,
@@ -401,7 +406,7 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 23,
-      "gainM": 1450,
+      "gainM": 1600,
       "peakM": 1665,
       "start": "Поляниця",
       "popularity": 85,
@@ -437,7 +442,7 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 38,
-      "gainM": 1200,
+      "gainM": 1250,
       "peakM": 1836,
       "start": "Осмолода",
       "popularity": 70,
@@ -448,6 +453,11 @@
         "ночівля біля джерела"
       ],
       "image": "assets/img/photos/route-syvulia.webp",
+      "access": [
+        "Потяг або автобус до Калуша",
+        "Автобус чи таксі до Осмолоди",
+        "Реєстрація в рятувальників перед виходом"
+      ],
       "coords": {
         "start": [
           48.6505,
@@ -468,7 +478,7 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 23,
-      "gainM": 1050,
+      "gainM": 1200,
       "peakM": 1881,
       "start": "Драгобрат",
       "popularity": 75,
@@ -504,7 +514,7 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 28,
-      "gainM": 1350,
+      "gainM": 1500,
       "peakM": 1681,
       "start": "Пилипець",
       "popularity": 78,
@@ -535,7 +545,7 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 26,
-      "gainM": 1000,
+      "gainM": 1150,
       "peakM": 1268,
       "start": "Сколе",
       "popularity": 72,
@@ -566,7 +576,7 @@
       "difficulty": "easy",
       "days": 1,
       "distanceKm": 13,
-      "gainM": 450,
+      "gainM": 500,
       "peakM": 989,
       "start": "Синевирська Поляна",
       "popularity": 95,
@@ -577,6 +587,11 @@
         "реабілітаційний центр бурого ведмедя поруч"
       ],
       "image": "assets/img/photos/route-synevyr.jpg",
+      "access": [
+        "Потяг до Воловця",
+        "Автобус або таксі до Синевирської Поляни",
+        "Вхід до НПП «Синевир», екозбір"
+      ],
       "coords": {
         "start": [
           48.5886,
@@ -597,7 +612,7 @@
       "difficulty": "hard",
       "days": 3,
       "distanceKm": 54,
-      "gainM": 1950,
+      "gainM": 2150,
       "peakM": 1881,
       "start": "Ясіня",
       "popularity": 60,
@@ -633,17 +648,22 @@
       "difficulty": "medium",
       "days": 2,
       "distanceKm": 31,
-      "gainM": 1600,
+      "gainM": 1700,
       "peakM": 1681,
       "start": "Воловець",
       "popularity": 65,
-      "description": "Два дні полонинами Боржави: Великий Верх, Гимба, Стій. Відкритий хребет, тому важливо стежити за прогнозом гроз.",
+      "description": "Два дні полонинами Боржави: Великий Верх, Стій, Ґимба. Відкритий хребет, тому важливо стежити за прогнозом гроз.",
       "highlights": [
         "хребет без лісу",
         "три вершини поспіль",
         "ночівля на полонині"
       ],
       "image": "assets/img/photos/route-borzhava-traverse.webp",
+      "access": [
+        "Потяг до Воловця",
+        "Пішки від станції до початку стежки",
+        "Реєстрація в рятувальників перед виходом"
+      ],
       "coords": {
         "start": [
           48.7117,

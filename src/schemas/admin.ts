@@ -40,12 +40,15 @@ export const UserBlockUpdate = z.object({
 });
 
 export const ReviewStatusUpdate = z.object({
-  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' })
+  status: z.enum(REVIEW_STATUSES, { error: 'Статус відгуку: pending, published або rejected.' }),
+  /** Що саме бачив модератор: якщо автор тим часом змінив відгук — 409, а не публікація непрочитаного */
+  seen: z.object({ rating: z.number().int(), text: z.string().max(1000) }).optional()
 });
+export type ReviewStatusUpdate = z.infer<typeof ReviewStatusUpdate>;
 
 export const RequestStatusUpdate = z.object({
   status: z.enum(REQUEST_STATUSES, { error: 'Статус: new, in_progress, done або cancelled.' })
 });
 
-/** id у шляху: /reviews/42 */
-export const IdParam = z.coerce.number({ error: 'Невірний id.' }).int('Невірний id.').positive('Невірний id.');
+/** id у шляху: /reviews/42; не більший за найбільше число в стовпці id (INT у Postgres) */
+export const IdParam = z.coerce.number({ error: 'Невірний id.' }).int('Невірний id.').positive('Невірний id.').max(2_147_483_647, 'Невірний id.');

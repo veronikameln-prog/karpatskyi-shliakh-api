@@ -1,7 +1,7 @@
 /* Відгуки й збережені плани: тіло форми відгуку, пагінація, ідентифікатор плану. */
 
 import { z } from 'zod';
-import { honeypotField, nameField } from './fields.js';
+import { cleanText, honeypotField, nameField } from './fields.js';
 
 /** Межі тексту відгуку — ті самі, що у формі на сторінці маршруту (src/js/reviews.js) */
 export const REVIEW_TEXT = { min: 20, max: 800 } as const;
@@ -9,14 +9,6 @@ export const REVIEW_TEXT = { min: 20, max: 800 } as const;
 const RATING = 'Оцінка — ціле число від 1 до 5.';
 const TEXT_SHORT = `Розкажи трохи більше — щонайменше ${REVIEW_TEXT.min} символів.`;
 const TEXT_LONG = `Максимум ${REVIEW_TEXT.max} символів.`;
-
-/** Лишає переноси рядків, але прибирає керівні символи й зайві порожні рядки */
-const cleanText = (value: string) =>
-  value
-    .normalize('NFC')
-    .replace(/[^\P{Cc}\n\t]/gu, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
 
 export const ReviewBody = z.object({
   name: nameField,
