@@ -22,7 +22,7 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: CORS_ORIGINS
-        value: https://karpatskyi-shliakh.pages.dev,http://localhost:5173
+        value: https://karpatskyi-shliakh.pages.dev,https://veronikameln-prog.github.io,http://localhost:5173
       # Рядок підключення Neon (з ?sslmode=require)
       - key: DATABASE_URL
         sync: false
